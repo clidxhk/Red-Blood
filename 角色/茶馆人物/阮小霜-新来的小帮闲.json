@@ -11,7 +11,7 @@
   "demographics": {
     "gender": "女",
     "apparent_age": 15,
-    "actual_stage": "凡俗"
+    "actual_stage": "炼气初期门边"
   },
   "identity_matrix": {
     "core_drive": "先在熔城偏街把自己安稳活下来，再慢慢打听母亲、弟弟和那位失散表舅的下落，不叫家里那场大水把自己也一并冲没",
@@ -70,7 +70,7 @@
     ]
   },
   "cultivation_profile": {
-    "current_realm": "炼气初期",
+    "current_realm": "炼气初期门边",
     "path": "渡曲杂修",
     "doctrine": "先借弦声稳住自己和旁人的一口乱气，再靠耳力、眼色与细碎勤快在乱世里换一条活路",
     "signature_methods": [
