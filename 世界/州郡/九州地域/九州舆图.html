@@ -53,6 +53,18 @@ nav{grid-template-columns:repeat(5,1fr)}
 @media(max-width:760px){#legend{font-size:12px;max-width:calc(100% - 76px);padding:5px 8px}}
 @media(max-width:760px){#card{max-height:34%}} .relief #州域 path:is([data-n="炽原"],[data-n="迦河平陆"],[data-n="南岬热港"],[data-n="北麓雪堑"]):not(:hover):not(.selected){stroke:none}
 #world.painted #州域 path:is([data-n="炽原"],[data-n="迦河平陆"]):not(:hover):not(.selected){fill:url(#footslope)!important;stroke:none}
+#城邑>circle:not([data-n]),#城邑>g{display:none}
+#card h3{font-size:13px;letter-spacing:1px}
+#kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:9px}
+#kinds button{padding:6px 0;border:1px solid #dfd3b7;font-size:14px}
+#kinds button.active{background:#254c40;color:#fff4ce}
+#list{max-height:155px;overflow:auto;scrollbar-width:thin}
+#list button{font-size:13px}#list button em{color:#a33926}
+#proposal{font-size:13px}#proposal input{margin:0}#proposal small{color:#925c35;margin:0 0 0 auto;letter-spacing:0}
+#sites g{cursor:pointer}#sites g>*{pointer-events:none}#sites g .target{pointer-events:all}#sites text{pointer-events:visiblePainted}
+#sites g:hover .target,#sites g.selected .target{fill:#ffdb74;fill-opacity:.55;stroke:#ac4425;stroke-width:1}
+#sites g:hover text,#sites g.selected text{fill:#a33926}
+#sites text{font-weight:bold;paint-order:stroke;stroke:#fff9df;stroke-width:3;stroke-linejoin:round}
 </style>
 <main>
 <svg id="map" xmlns="http://www.w3.org/2000/svg" aria-label="九州山河交互地图">
@@ -518,7 +530,7 @@ nav{grid-template-columns:repeat(5,1fr)}
 <text x="406" y="310" font-size="15" font-weight="bold" stroke="#fff4da" stroke-width="2.6999999999999997" stroke-linejoin="round" paint-order="stroke" data-n="河梁州">河梁州</text>
 <text x="346" y="351" font-size="10" font-weight="bold" stroke="#fff4da" stroke-width="1.7999999999999998" stroke-linejoin="round" paint-order="stroke" data-n="帝阙">帝阙</text>
 </g>
-<g id="pin" pointer-events="none" visibility="hidden"><circle r="9" fill="none" stroke="#ad3621" stroke-width="1.5"/><circle r="12" fill="none" stroke="#ad3621" stroke-width=".45"/></g>
+<g id="sites"></g><g id="pin" pointer-events="none" visibility="hidden"><circle r="9" fill="none" stroke="#ad3621" stroke-width="1.5"/><circle r="12" fill="none" stroke="#ad3621" stroke-width=".45"/></g>
 </g></svg>
 <svg id="compass" viewBox="-40 -48 80 92"><circle r="31" fill="#fbf2d9" stroke="#81683d"/><circle r="26" fill="none" stroke="#a28a58" stroke-dasharray="1 3"/><path fill="#214b41" d="M0 24L-5 5 -22 0 -5 -4 0 0 5 -4 22 0 5 5Z"/><path fill="#ac3925" d="M0 -24L7 4 0 0 -7 4Z"/><text y="-34" text-anchor="middle" fill="#193e36">北</text></svg>
 <button class="box" id="menu">☰ 舆图</button>
@@ -528,16 +540,822 @@ nav{grid-template-columns:repeat(5,1fr)}
 </main>
 <aside>
 <header><span class="seal">山河</span><div><b>九州舆图</b><small>九州 · 梵陆 · 外藩</small></div><button id="dismiss">×</button></header>
-<section><input type="search" placeholder="搜索九州、梵陆与外藩" aria-label="搜索地名"><div id="list"></div></section>
+<section><input type="search" placeholder="搜地点、州域或类别" aria-label="搜索地名"><div id="kinds"></div><label id="proposal"><input type="checkbox" checked>显示图拟地点 <small>＊ 仅地图</small></label><div id="list"></div></section>
 <section><h3>图式</h3><nav></nav></section>
 <section><h3>叠图</h3><div id="layers"></div><div id="key"><span>高山雪岭</span>平原低谷<div></div>相对高程示意 · 西北向光照</div><label>州色浓淡<input type="range" min="0" max="100" value="32"></label></section>
-<footer>拖动移图 · 滚轮或双指缩放<br>点选州域读志，双击放大<br>梵陆四区为地貌分区。雪隘与季风航路均作示意。<br>路线及过水点依地势推演，未定桥渡。<br>山川与外海岛位为示意，锚记为港埠。</footer>
+<footer>拖动移图 · 滚轮或双指缩放<br>放大查看地标，点选读志<br>再次点击类别取消筛选。地标位置均为示意。<br>梵陆四区为地貌分区。雪隘与季风航路均作示意。<br>路线及过水点依地势推演，未定桥渡。<br>山川与外海岛位为示意，锚记为港埠。</footer>
 </aside>
 <script>
 'use strict';
 const places={"梵陆": [-146, 558, "梵陆是一块斜插进西洋季风海的巨大三角陆地，北头顶着高不可攀的雪山断壁，南头一头扎进滚烫潮湿的大海里。和 九州之地总录 里山河贯通、州城连片的格局大不一样，梵陆内部被大河、红土石山和密林切得七零八落。这里一年到头绕不开湿热和季风，雨季一下就是几个月的倾盆大雨，旱季晒得红土冒烟。独特的地势养出了肥得流油的河谷、矿石扎堆的高原和繁华热港，也把这片大陆天然割成了一盘散沙，历代土王大庙各占山头，谁也吞不掉谁。"], "北麓雪堑": [-103, 368, "自 嶂顶法域 西南那片重山绝脉再往南望，大地像被巨斧迎面劈断，万仞冰峰直插铅灰云层，将九州温润贯通的 州城法网 硬生生截在山外。这片横亘于 梵陆之地总录 最北端的极寒险垣，便是 北麓雪堑。岭上终年呼啸着刮肉裂石的寒罡，岭下冰川在暖湿南风吹拂下昼夜崩裂，化作万道白练般的融雪急流砸入南面广袤的 迦河平陆，也在冰谷与云雾深处藏下了太古自囚的神明、南逃割据的胡骑与背盐翻岭的亡命驮帮。"], "迦河平陆": [-126, 487, "迦河平陆 上从早到晚都笼着一层散不去的温吞水雾，空气里永远混杂着神庙酥油香、农家牛粪炊烟、烂熟甜果与河滩焚尸焦油的浓烈气味。奔腾咆哮的雪山急流冲出 北麓雪堑 峡口后地势骤平，浑黄宽阔的迦河在千百条支流簇拥下浩荡东折，横贯数千里沃野注入西洋大海，在 梵陆之地总录 中游铺展出稻蔗连熟、神庙与王城沿江密布的富庶低地。"], "炽原": [-158, 613, "走完 迦河平陆 南缘最后一片湿润蔗田，迎面便是一道拔地数百丈的赤红石壁。翻上断壁，湿热粘腻的水雾瞬间被滚烫干裂的燥风撕得粉碎——这片占据 梵陆之地总录 腹地、遍布红土石山与带刺焦林的辽阔高地，便是 炽原。"], "南岬热港": [-135, 725, "南岬热港 镶在 梵陆之地总录 最南端，北靠 炽原 东西两翼陡峭的赤石山崖，南面挟着漫山胡椒藤与椰林直插滚烫蔚蓝的西洋大海。海岸西头挑着直面远西大洋的象牙岬，东头弯出吞吐西洋帆影的娑罗湾；千百年来咸腥海风里飘荡的是丁香、肉桂、檀木与晾晒海鱼的浓香，近几十年港湾高处竖起冷硬刺眼的白色符文石塔后，风里又混进了散不去的火药硝烟与铁炮油脂味。"],"东洋诸岛": [546, 393, "东洋诸岛散列于东海深处，诸岛大者拥火山黑岭与硫泉雾港，小者不过一圈礁骨、一座灯祠、几排架在海崖上的木屋。它不属九州州县正格，却又从未真正离开九州海门的呼吸。太平时，九州沿海认它是刀器、硫材、海船与异样工艺的来处；乱世时，沿海百姓又常把海寇回潮、劫修南下与外洋白契试路的风声，先算到这片潮雾岛链头上。"], "南溟珠群": [408, 752, "南溟珠群位在更南海雨线深处，并非一块整土，而是一串被暖潮、雾带与珊瑚灵礁缝起来的群岛港庭。远望时，诸岛如散珠浮在灰青海面上；近到潮口，方能看见白浪下的蜃贝药滩、半没水中的珊瑚堤、靠驮灵往返诸岛的浮棚埠，以及一座座由会馆、祖庙、货栈和护商小社拢成的侨居街市。"], "香风诸埠": [166, 676, "香风诸埠并非一城一岛，而是南海与西洋海峡之间一串借季风、海峡与转舶而活的热港总称。"],"雍天州": [283.0, 370.0, "雍天州居九州腹心，原野宽厚，河塬相抱，南扼群山水口，北望黄垣风道，自古便是帝阙落印、祖法归宗、百路会账之地。"], "绫水州": [425.0, 431.0, "绫水州居九州腹东偏南，北接河梁州平原仓路，东南分江海门户与沧门州相通，西沿大江与群湖水线可至蘅泽州，向来是九州最会把舟路、工坊、账册、兵站与州政拧成一股的一州。"], "沧门州": [425.0, 496.0, "沧门州居九州东南海门，山海相束，列屿成屏，向来为九州接外洋、转江海、通远舟之要地。"], "蘅泽州": [345.0, 434.0, "蘅泽州居九州腹南，湖泽吞江，群山束水，是最会把山川水脉、人情礼法与一州说法拧在一起的地方。"], "朔垣州": [271.0, 299.0, "朔垣州居九州西北冲口，北扛草海风骑，东挽群关山口，南压大河与近畿来路，向来是北线最重的边防。"], "榕雨州": [318.0, 557.0, "榕雨州居九州南陆东南角，北承蘅泽州岭雨与书路余势，西北暗接炎岫州山火药脉，东南沿海与沧门州潮门相咬，南面再压入澜海州的热海与雨林地带。"], "炎岫州": [264.0, 481.0, "炎岫州居九州西南山腹，四围多重岭、断岫、旧火口与深谷热川，向来以地火不绝、矿药并盛、山城相咬、工脉深重著称。"], "海东藩庭": [550.0, 214.0, "海东藩庭并非孤悬海上的岛庭，而是一片贴着九州东北边角长出的陆上外藩。"], "嶂顶法域": [111.0, 439.0, "嶂顶法域在九州西南外缘最不像一块被彻底压平的边地。"], "漠北州": [308.0, 177.0, "漠北州居九州极北，草海连天，寒沙伏地，风自四野平推出去，是一片先认水草、星路与马群，才能谈法度、买卖和归附的寒阔之州。"], "澜海州": [261.0, 624.0, "澜海州居九州极南，北挽榕雨州潮湿山岭，东向大海，西与西南则渐沉入重雨密林、群蛮诸部与海雾笼罩的荒深之地。"], "炽西州": [119.0, 223.0, "炽西州居九州极西，雪山横骨，大漠铺底，绿洲如散珠，是一片先认水路、风向与脚力，才能谈官法、买卖与修行的热地。"], "苍原州": [490.0, 125.0, "苍原州居九州东北极边，山重水重，林深雪厚，是一片要先学会挨冬、守火、认路，才能谈生计与法度的寒地。"], "雪嶂州": [414.0, 191.0, "雪嶂州居九州北门之东，山骨先起，关墙后重，北受寒风，南压平原，东又挟一线寒海，是一片把“守住门口”这件事刻进州气里的冷硬州土。"], "河梁州": [406.0, 310.0, "河梁州居九州腹东，平野漫开，河渠横错，既接北地兵路，又承中州仓命，还牵着南方舟粮与布盐。"], "帝阙": [329, 347, "帝阙是雍天州腹心最重的一座城，也是九州历代名分、礼法、官册、祖祭与中枢征调真正压到地面上的地方。"]};
 const $=s=>document.querySelector(s),map=$('#map'),world=$('#world'),card=$('#card'),side=$('aside');
 
+const spots={
+ "赤照城": [
+  133.54,
+  194.5,
+  "城",
+  "炽西州",
+  "赤照城是炽西州州治所在，依天脊东麓外缘、玉屑河上段的分水台地而起，是一座先把雪水收住，再把路税、驿券、货册与人心一层层压稳的热地州城。",
+  "赤照城"
+ ],
+ "熔城": [
+  237.91,
+  428.59,
+  "城",
+  "炎岫州",
+  "熔城是炎岫州的州治所在，也是九州最有炉息的一座大城。",
+  "熔城"
+ ],
+ "西陵城": [
+  250.22,
+  350.32,
+  "城",
+  "雍天州",
+  "西陵城压在雍天州州西的高塬陵线之上，是西陵塬最大的一座守陵重城，也是近畿最懂“死人如何管活人”的地方。",
+  "西陵城"
+ ],
+ "潮宁城": [
+  270.52,
+  601.72,
+  "城",
+  "澜海州",
+  "潮宁城立在赤泥大河将散未散、海潮将入未入的一段高埭旧地上，是澜海州州治所在，也是全州最会把堤、盐、仓、潮与人声拢成一口气的地方。",
+  "潮宁城"
+ ],
+ "铁原城": [
+  315.41,
+  148.68,
+  "城",
+  "漠北州",
+  "铁原城是漠北州州治所在，也是整片草海里少数真能把厚墙、官仓、税册、市坊与军械长久拢在一处的大城。",
+  "铁原城"
+ ],
+ "铁门城": [
+  323.71,
+  288.95,
+  "城",
+  "朔垣州",
+  "铁门城是朔垣州州治所在，也是北线风口之下最重的一道城门。它不靠高奇取胜，真正叫人过目难忘的，是那一圈圈箍着军府、矿场、票行、仓院与旧族大宅的厚城墙，以及城门开合之间那股像能把整州寒气都先挡上一挡的沉硬声气。",
+  "铁门城"
+ ],
+ "蘅川城": [
+  348.72,
+  447.19,
+  "城",
+  "蘅泽州",
+  "蘅川城是蘅泽州州治所在，城依横江缓湾与古渠交会之处而起，桥影压水，长堤抱街，州署、书局、学舍与老宅一层层叠在潮气和灯色里。",
+  "蘅川城"
+ ],
+ "榕阴城": [
+  351.28,
+  555.73,
+  "城",
+  "榕雨州",
+  "榕阴城是榕雨州州治所在，也是一座很难只用“州府”二字说尽的湿城。",
+  "榕阴城"
+ ],
+ "镇梁城": [
+  395.06,
+  329.09,
+  "城",
+  "河梁州",
+  "镇梁城是河梁州州治，也是九州腹心最沉、最耐压的一座仓城。它不以楼台高绝闻名，真正叫人记住的，是那一圈圈箍着平码场、封仓道、转运栈桥与守粮法阵的仓廪重城。远望过去，城墙只是平原上一道不甚起眼的灰线，墙后却伏着层层粮山、盐垛与官仓大院，像一群忍着不动的巨兽，把整州的气血都闷在脊背下面。",
+  "镇梁城"
+ ],
+ "天脊城": [
+  408.89,
+  222.3,
+  "城",
+  "雪嶂州",
+  "天脊城是雪嶂州州治，也是整州少数能把州署印信、冬粮总仓、山前大市、驿路换马与守线消息暂时捏在一处的城。",
+  "天脊城"
+ ],
+ "绫江府": [
+  436.7,
+  402.73,
+  "城",
+  "绫水州",
+  "绫江府是绫水州州治，也是九州诸州府里最像一座活账机的城。",
+  "绫江府"
+ ],
+ "沧楼港": [
+  454.54,
+  459.83,
+  "港",
+  "沧门州",
+  "沧楼港是沧门州州治所在，也是东南海门最先见白浪、也最先见白界的一座大港城。",
+  "沧楼港"
+ ],
+ "苍岭城": [
+  485.5,
+  148.68,
+  "城",
+  "苍原州",
+  "苍岭城是苍原州州治，也是白山黑水之间少数真正能把州署印信、军仓冬储、边货税契与深林旧规勉强捏在一处的城。",
+  "苍岭城"
+ ],
+ "洛册城": [
+  349.0,
+  358.0,
+  "城",
+  "雍天州",
+  "洛册城立在洛册水最稳的一段回湾上，是雍天州州东最要紧的档册、水运与验契重城。",
+  "洛册城"
+ ],
+ "承天祖岳": [
+  314.0,
+  386.0,
+  "禁",
+  "雍天州",
+  "承天祖岳在帝阙原南、洛册水以南，是雍天州诸山里最古、也最不肯被人真正走尽的一座山。",
+  "承天祖岳"
+ ],
+ "坠炎渊": [
+  238.0,
+  451.0,
+  "禁",
+  "炎岫州",
+  "坠炎渊在熔城南侧，是整座州城地火暗渠最后沉火的地方，也是炎岫州最不肯把旧账放凉的一道热口。",
+  "坠炎渊"
+ ],
+ "镇律冰缝": [
+  -154.0,
+  377.0,
+  "禁",
+  "北麓雪堑",
+  "深入 北麓雪堑 中段人迹断绝的万仞雪峰腹地，狂暴呼啸的刮骨寒罡会在某道无形界线前骤然敛声。铅灰云层底下，一座通体青幽的千年冰脊从正中齐刷刷裂开，露出一条宽仅三丈、向下直坠万丈幽暗的深蓝冰渊，那便是大庙正典讳莫如深的 镇律冰缝。",
+  "镇律冰缝"
+ ],
+ "黑水渊": [
+  -111.0,
+  466.0,
+  "禁",
+  "迦河平陆",
+  "大河迦河奔流至 迦河平陆 中游长堤渡以东三十里，原本十余里宽、浩荡东去的金黄浊浪猛然向南折出一道急弯。就在河道拐角正中央，浑黄江水毫无征兆地塌陷出一片方圆十里的墨黑圆潭，水面平滑黏稠得不起半点浪花，既不映白日云影，亦不照夜半星月，那便是令两岸舟船闻之色变的 黑水渊。",
+  "黑水渊"
+ ],
+ "赤莲泥滩": [
+  63.0,
+  538.0,
+  "禁",
+  "迦河平陆",
+  "赤莲泥滩 盘踞在 迦河平陆 东南大河与西洋海潮顶撞的陆地尽头，不见洁白沙岸与礁石港湾，唯有百余里终年咕嘟冒泡的黑红烂泥泽国。水面浮着五颜六色的粘稠尸油，半空低垂散不去的淡紫色剧毒瘴云，亿万载自上游冲刷而下的排泄脏水全数淤积于此。",
+  "赤莲泥滩"
+ ],
+ "焚盐谷": [
+  -183.0,
+  596.0,
+  "禁",
+  "炽原",
+  "在赤石干裂、红尘滚烫的 炽原 腹地群山之间，大地像被一柄烧成青白色的巨刃迎头劈开，硬生生嵌进了一条长逾百里、宽十余里的惨白深壑。谷中不见半寸红土，更无一根带刺焦木，满地尽是刀锋般竖立的六棱白盐硬壳，正午日头一照，刺目白光晃得人双目流血，半空终年扭曲着无声无息的青白热浪——这片滴水不存的绝死白壑，便是 焚盐谷。",
+  "焚盐谷"
+ ],
+ "金沙驿": [
+  83.0,
+  214.0,
+  "驿",
+  "炽西州",
+  "州中最重的商贸绿洲，也是炽西州沙陀部最深的根脉所在。大货、转手、估值、护路结盟，多在此完成。",
+  "炽西州"
+ ],
+ "炽泉关": [
+  185.0,
+  211.0,
+  "关",
+  "炽西州",
+  "控山口、矿路与热泉地带的重镇，既产火髓铜，也压着一大批最苦最脏的矿役与炉场。",
+  "炽西州"
+ ],
+ "火洼市": [
+  168.0,
+  251.0,
+  "城",
+  "炽西州",
+  "东南热地大埠，盐坊、果坊、药铺与烘料场极盛，终年弥漫一层甜、苦、焦三气相杂的热味。",
+  "炽西州"
+ ],
+ "饮雪关": [
+  314.0,
+  271.0,
+  "关",
+  "朔垣州",
+  "北线第一重险关，风从关喉硬灌而过，冬夜常能听见整座关城像铁器一样微微作响。",
+  "朔垣州"
+ ],
+ "黑石镇": [
+  246.0,
+  292.0,
+  "城",
+  "朔垣州",
+  "矿脉、炉房、澡棚和运炭车队结成的大矿镇，是州中最见人命账、也最容易起怨气的一处地方。",
+  "朔垣州"
+ ],
+ "寒魄矿镇": [
+  471.0,
+  66.0,
+  "城",
+  "苍原州",
+  "近年因矿脉而暴起的重镇，井场、炉棚、工棚与护矿队交织，气息最杂也最险。",
+  "苍原州"
+ ],
+ "饮霜港": [
+  542.0,
+  132.0,
+  "港",
+  "苍原州",
+  "州东寒湾补给港，兼作海货、兽油、盐货和北线消息的接入口。",
+  "苍原州"
+ ],
+ "镇雪关": [
+  390.0,
+  237.0,
+  "关",
+  "雪嶂州",
+  "州中第一重关，亦是关氏世代最重的命门。关城贴崖而建，扼住南北正路，关墙后接粮仓、兽栏、冰窖与旧阵基，是整州守线的硬骨。不是单纯军关，也是雪嶂州真正的关税、军粮、边警与脸面所在。谁握此关，谁便握住整州话头。",
+  "雪嶂州"
+ ],
+ "冷湖堡": [
+  428.0,
+  179.0,
+  "城",
+  "雪嶂州",
+  "扼冷湖与雪脉之间的大堡城，平日蓄粮养牲，战时可兼作伤营、军仓与地师阵心。",
+  "雪嶂州"
+ ],
+ "海骨埠": [
+  472.0,
+  225.0,
+  "港",
+  "雪嶂州",
+  "州东近海最大的寒湾补给埠，主接盐鱼、兽油、近海木料与北线小舟。",
+  "雪嶂州"
+ ],
+ "千帆津": [
+  403.0,
+  286.0,
+  "渡",
+  "河梁州",
+  "南北舟线、军粮大船与民间盐货最密的一处大津，白日帆樯蔽水，夜里灯火贴河。",
+  "河梁州"
+ ],
+ "白堤埠": [
+  388.0,
+  310.0,
+  "港",
+  "河梁州",
+  "河工、地师、堤匠和雇工常驻之地。太平时只是忙碌旧埠，一到大汛，整座埠口便像临阵军城。",
+  "河梁州"
+ ],
+ "衡北界渡": [
+  408.0,
+  377.0,
+  "渡",
+  "河梁州",
+  "河梁、绫水交界偏北的重要渡口与界市，旧驿、荒营、逃路与后来的兵路都在此纠缠。后世常把12.衡皇早年流离所经与聚众之地系于此带。",
+  "河梁州"
+ ],
+ "北门关城": [
+  326.0,
+  337.0,
+  "关",
+  "雍天州",
+  "连向朔垣州前线驿路的近畿重门，既是北线军报入州第一站，也是战时最容易响彻夜角的地方。",
+  "雍天州"
+ ],
+ "西南栈口": [
+  232.0,
+  368.0,
+  "关",
+  "雍天州",
+  "由近畿西南折入群山的总山口之一，是通向炎岫州的重岭前站。大宗厚货少直接越岭，多在此折转向蘅泽州水路换运。",
+  "雍天州"
+ ],
+ "奉渠镇": [
+  294.0,
+  374.0,
+  "城",
+  "雍天州",
+  "中南原野的祭渠与仓运节点，平日安静，秋后最忙，乱世时常先因粮与水被各方盯上。",
+  "雍天州"
+ ],
+ "南蘅渡": [
+  353.0,
+  392.0,
+  "渡",
+  "雍天州",
+  "接应蘅泽州北上书船、药货与轻商旅的南缘渡镇，文人、医修、官使与山路脚夫最杂。",
+  "雍天州"
+ ],
+ "赤铜驿": [
+  235.0,
+  418.0,
+  "驿",
+  "炎岫州",
+  "熔城北门大驿，矿货、药车、军械与州外商队都得在此过秤、换册、看火票。",
+  "炎岫州"
+ ],
+ "白蘋书港": [
+  343.0,
+  470.0,
+  "港",
+  "蘅泽州",
+  "大江与湖泽之间的重港，文卷、药货、书船与南北消息皆在此过手。",
+  "蘅泽州"
+ ],
+ "义渡镇": [
+  333.0,
+  515.0,
+  "城",
+  "蘅泽州",
+  "州南低地大镇，平日最能看出渡民、水工与桥渠会怎样养活一方，洪年也最先照见高低命价。",
+  "蘅泽州"
+ ],
+ "铜鹭埠": [
+  459.0,
+  409.0,
+  "港",
+  "绫水州",
+  "东南第一重深埠，外海大货、远船客商与新器货样多先在此下水。港边酒楼、洋货行、修船坞与巡灯塔最密。",
+  "绫水州"
+ ],
+ "机霞坊城": [
+  405.0,
+  417.0,
+  "城",
+  "绫水州",
+  "专司织阵、机造、火工与拆器试修的工坊重镇，常年火色映天，夜半还能听见厂钟、铁响与试机回鸣。",
+  "绫水州"
+ ],
+ "青绡渡": [
+  419.0,
+  411.0,
+  "渡",
+  "绫水州",
+  "洲汊小镇，染坊与小织户极多，最能看见绫水州柔软表皮之下那层被工价与税册压得发紧的民间日子。",
+  "绫水州"
+ ],
+ "潮白坞": [
+  444.0,
+  496.0,
+  "港",
+  "沧门州",
+  "州中最大造船改舟之地，船坞、炉房、符桅坊并列。",
+  "沧门州"
+ ],
+ "沉星外埠": [
+  423.0,
+  529.0,
+  "港",
+  "沧门州",
+  "深泊新埠，多走大货、远货与高值灵材。",
+  "沧门州"
+ ],
+ "白湾寄埠": [
+  373.0,
+  553.0,
+  "港",
+  "榕雨州",
+  "白界插在潮湾边缘的一枚细钉，专做护药仓、净埠医馆与外货转运，规矩最冷，也最会悄悄改地方法。",
+  "榕雨州"
+ ],
+ "洗瘴渡": [
+  312.0,
+  537.0,
+  "渡",
+  "榕雨州",
+  "北岭来客入州后最常停脚的渡镇，洗息、换符、雇引路人、买驱虫药都要先过这里。",
+  "榕雨州"
+ ],
+ "南榕关": [
+  287.0,
+  561.0,
+  "关",
+  "榕雨州",
+  "通向澜海州北段岭口的旧关地，关城不大，却是南北山货、盐货与逃人最常被盘查之处。",
+  "榕雨州"
+ ],
+ "白埭关": [
+  266.0,
+  646.0,
+  "关",
+  "澜海州",
+  "州中盐政咽喉，大片盐田铺到天边，昼夜都有役修巡埭防私盐。",
+  "澜海州"
+ ],
+ "回珠港": [
+  293.0,
+  686.0,
+  "港",
+  "澜海州",
+  "珠货、珊枝、海药与外海舶货集散之地，也是州中与澜海州鲛人部交易最频的明面海口。",
+  "澜海州"
+ ],
+ "红林渡": [
+  256.0,
+  588.0,
+  "渡",
+  "澜海州",
+  "北向榕岭来路的换舟口，许多来自榕雨州的药客与灰路商人先在此歇脚。",
+  "澜海州"
+ ],
+ "南潮寨": [
+  269.0,
+  741.0,
+  "城",
+  "澜海州",
+  "靠近外礁的一串连寨埠头，兼做引航、望风与战时避浪之所，州府名义辖之，实则各家势力都插得进手。",
+  "澜海州"
+ ],
+ "娑迦山城": [
+  -183.0,
+  418.0,
+  "城",
+  "北麓雪堑",
+  "南坡温暖湿润的河源山谷里，散落着娑迦山城等十来座依山垒石的古老小邦。城中大体还延续着 净秽戒律 的四层格局，高处设石庙，山腰筑土王寨堡，谷底住耕户与采冰役夫；只是山民性情粗粝，终年与风雪野兽搏命，对影禁与净水仪轨远不如平原大城那般苛细，山中土王对 净轮祖庙 的派令也常阳奉阴违。",
+  "北麓雪堑"
+ ],
+ "断云山口": [
+  55.0,
+  448.0,
+  "关",
+  "北麓雪堑",
+  "顺着雪线往下走到断云山口与苍狼隘，地势收束成两山夹一沟的险窄门户。早年南坡大庙曾在此垒起巨石望楼、埋设引雪封山阵基；自从 雪隘骑部 南下夺关后，旧日神庙石塔已被拆改加筑成木石混垒的连环马寨，寨墙挂满风干兽皮与预警铜铃，居高临下卡死了通往上游河谷的每一条马道。",
+  "北麓雪堑"
+ ],
+ "苍狼隘": [
+  -210.0,
+  376.0,
+  "关",
+  "北麓雪堑",
+  "顺着雪线往下走到断云山口与苍狼隘，地势收束成两山夹一沟的险窄门户。早年南坡大庙曾在此垒起巨石望楼、埋设引雪封山阵基；自从 雪隘骑部 南下夺关后，旧日神庙石塔已被拆改加筑成木石混垒的连环马寨，寨墙挂满风干兽皮与预警铜铃，居高临下卡死了通往上游河谷的每一条马道。",
+  "北麓雪堑"
+ ],
+ "长堤渡": [
+  -121.0,
+  459.0,
+  "渡",
+  "迦河平陆",
+  "顺流东下至中游灵脉猛烈折弯的长堤渡以东，滚滚浊浪忽然向内塌陷成一个十里宽的无底漩涡，那便是大庙祭司亦不敢轻涉的 黑水渊。上古年间 象王诸邦 先祖混战打断中游三城灵脉，2.千身尊 化身转轮大王平乱续脉后，那具缠满断链的泥塑真身便沉入此渊河床深处，至今渊底仍不时翻涌起混乱狂暴的灵气暗流。",
+  "迦河平陆"
+ ],
+ "娑罗湾": [
+  -64.0,
+  654.0,
+  "港",
+  "南岬热港",
+  "南岬热港 镶在 梵陆之地总录 最南端，北靠 炽原 东西两翼陡峭的赤石山崖，南面挟着漫山胡椒藤与椰林直插滚烫蔚蓝的西洋大海。海岸西头挑着直面远西大洋的象牙岬，东头弯出吞吐西洋帆影的娑罗湾；千百年来咸腥海风里飘荡的是丁香、肉桂、檀木与晾晒海鱼的浓香，近几十年港湾高处竖起冷硬刺眼的白色符文石塔后，风里又混进了散不去的火药硝烟与铁炮油脂味。",
+  "南岬热港"
+ ],
+ "象牙岬": [
+  -220.0,
+  641.0,
+  "港",
+  "南岬热港",
+  "南岬热港 镶在 梵陆之地总录 最南端，北靠 炽原 东西两翼陡峭的赤石山崖，南面挟着漫山胡椒藤与椰林直插滚烫蔚蓝的西洋大海。海岸西头挑着直面远西大洋的象牙岬，东头弯出吞吐西洋帆影的娑罗湾；千百年来咸腥海风里飘荡的是丁香、肉桂、檀木与晾晒海鱼的浓香，近几十年港湾高处竖起冷硬刺眼的白色符文石塔后，风里又混进了散不去的火药硝烟与铁炮油脂味。",
+  "南岬热港"
+ ],
+ "松雪城": [
+  524.05,
+  188.51,
+  "城",
+  "海东藩庭",
+  "",
+  ""
+ ],
+ "金幢城": [
+  147.76,
+  492.25,
+  "城",
+  "嶂顶法域",
+  "",
+  ""
+ ],
+ "望沙驿": [
+  227.0,
+  227.0,
+  "驿",
+  "漠北州",
+  "",
+  ""
+ ],
+ "鹿泉集": [
+  386.0,
+  149.0,
+  "城",
+  "漠北州",
+  "",
+  ""
+ ],
+ "鸣镝驿": [
+  323.0,
+  185.0,
+  "驿",
+  "漠北州",
+  "",
+  ""
+ ],
+ "乌石隘": [
+  223.0,
+  260.0,
+  "关",
+  "朔垣州",
+  "",
+  ""
+ ],
+ "烽桥驿": [
+  352.0,
+  305.0,
+  "驿",
+  "朔垣州",
+  "",
+  ""
+ ],
+ "悬灯关": [
+  301.0,
+  460.0,
+  "关",
+  "炎岫州",
+  "",
+  ""
+ ],
+ "石榴城": [
+  266.0,
+  483.0,
+  "城",
+  "炎岫州",
+  "",
+  ""
+ ],
+ "瘴母潭": [
+  287.0,
+  551.0,
+  "禁",
+  "榕雨州",
+  "",
+  ""
+ ],
+ "沉钟峡": [
+  114.0,
+  369.0,
+  "禁",
+  "嶂顶法域",
+  "",
+  ""
+ ],
+ "鬼灯滩": [
+  84.0,
+  179.0,
+  "禁",
+  "炽西州",
+  "",
+  ""
+ ],
+ "裂月谷": [
+  401.0,
+  109.0,
+  "禁",
+  "漠北州",
+  "",
+  ""
+ ],
+ "白螺港": [
+  281.0,
+  714.0,
+  "港",
+  "澜海州",
+  "",
+  ""
+ ],
+ "千桅浦": [
+  160.0,
+  660.0,
+  "港",
+  "香风诸埠",
+  "",
+  ""
+ ],
+ "胡椒埠": [
+  143.0,
+  683.0,
+  "港",
+  "香风诸埠",
+  "",
+  ""
+ ],
+ "青帆埠": [
+  188.0,
+  665.0,
+  "港",
+  "香风诸埠",
+  "",
+  ""
+ ],
+ "琥珀港": [
+  194.0,
+  687.0,
+  "港",
+  "香风诸埠",
+  "",
+  ""
+ ],
+ "夜潮津": [
+  522.0,
+  472.0,
+  "港",
+  "东洋诸岛",
+  "",
+  ""
+ ],
+ "乌礁港": [
+  540.0,
+  414.0,
+  "港",
+  "东洋诸岛",
+  "",
+  ""
+ ],
+ "烬海眼": [
+  563.0,
+  322.0,
+  "禁",
+  "东洋诸岛",
+  "",
+  ""
+ ],
+ "鹤羽城": [
+  553.0,
+  377.0,
+  "城",
+  "东洋诸岛",
+  "",
+  ""
+ ],
+ "珠灯埠": [
+  350.0,
+  693.0,
+  "港",
+  "南溟珠群",
+  "",
+  ""
+ ],
+ "曲贝港": [
+  407.0,
+  720.0,
+  "港",
+  "南溟珠群",
+  "",
+  ""
+ ],
+ "海榕市": [
+  370.0,
+  786.0,
+  "城",
+  "南溟珠群",
+  "",
+  ""
+ ],
+ "白骨礁": [
+  474.0,
+  736.0,
+  "禁",
+  "南溟珠群",
+  "",
+  ""
+ ],
+ "琉璃城": [
+  -235.0,
+  453.0,
+  "城",
+  "迦河平陆",
+  "",
+  ""
+ ],
+ "金穗城": [
+  -74.0,
+  477.0,
+  "城",
+  "迦河平陆",
+  "",
+  ""
+ ],
+ "白象城": [
+  -131.0,
+  625.0,
+  "城",
+  "炽原",
+  "",
+  ""
+ ],
+ "红崖堡": [
+  -203.0,
+  555.0,
+  "城",
+  "炽原",
+  "",
+  ""
+ ],
+ "盘蛇关": [
+  -223.0,
+  511.0,
+  "关",
+  "炽原",
+  "",
+  ""
+ ],
+ "日照隘": [
+  -90.0,
+  533.0,
+  "关",
+  "炽原",
+  "",
+  ""
+ ],
+ "石塔驿": [
+  -235.0,
+  338.0,
+  "驿",
+  "北麓雪堑",
+  "",
+  ""
+ ],
+ "芦花渡": [
+  -14.0,
+  494.0,
+  "渡",
+  "迦河平陆",
+  "",
+  ""
+ ],
+ "孔雀港": [
+  -108.0,
+  733.0,
+  "港",
+  "南岬热港",
+  "",
+  ""
+ ],
+ "黑帆埠": [
+  -241.0,
+  580.0,
+  "港",
+  "南岬热港",
+  "",
+  ""
+ ]
+};
+const types={城:'城镇',港:'港口',关:'关隘',禁:'禁地',驿:'驿站',渡:'渡口'};
+const styles={
+ 城:['#91391e','<rect x="-4" y="-4" width="8" height="8" rx="1"/><path d="M-2 2V-1H2V2" fill="none" stroke="white"/>'],
+ 港:['#155875','<circle r="5"/><path d="M0-3V3M-2-1H2M-3 0Q0 6 3 0" stroke="white" fill="none"/>'],
+ 关:['#52341e','<path d="M-6 4V-4H-3V-2H3V-4H6V4H1V1H-1V4Z"/>'],
+ 禁:['#702556','<path d="M0-6L6 5H-6Z"/><path d="M0-2V1M0 2V3" stroke="white" stroke-width="1.5"/>'],
+ 驿:['#95621c','<path d="M-3 5V-5L5-2 -2 1V5Z"/>'],
+ 渡:['#236960','<path d="M-6 0H6L3 4H-3ZM-3-1L1-5V-1Z"/>']
+};
+let kind='',picked='',exporting=false;
+for(const label of document.querySelectorAll('#题记与地名 text')){
+ if(spots[label.textContent])label.remove();
+}
+const proposal=$('#proposal input');
+for(const [n,[x,y,k,r,desc,src]] of Object.entries(spots)){
+ places[n]=[x,y,src?desc:r+' · '+types[k]+'。此名与位置为舆图补绘，尚无独立条目。'];
+ const [color,shape]=styles[k];
+ const g=document.createElementNS('http://www.w3.org/2000/svg','g');
+ g.setAttribute('data-n',n);
+ g.innerHTML='<title>'+n+' · '+r+'</title><circle class="target" r="7" fill="transparent"/><g fill="'+color+'" stroke="#fff8df" stroke-width="1" paint-order="stroke">'+shape+'</g><text fill="'+color+'">'+n+(src?'':'＊')+'</text>';
+ g.querySelector('text').dataset.n=n;$('#sites').append(g);
+}
+function arrange(){
+ const k=base()*z, layer=$('#sites'), dots=[...layer.children],boxes=[], font=exporting?21:14;
+ const labels=toggles[6].checked;
+ const isFree=b=>!boxes.some(a=>b[0]<a[2]&&b[2]>a[0]&&b[1]<a[3]&&b[3]>a[1]);
+ if(labels)for(const t of document.querySelectorAll('#题记与地名 text')){
+  const x=+t.getAttribute('x')*k,y=+t.getAttribute('y')*k,h=+t.getAttribute('font-size')*Math.min(k,2.2),w=h*t.textContent.length/2;
+  boxes.push([x-w-2,y-h,x+w+2,y+3]);
+ }
+ const show=[];
+ for(const g of dots){
+  const n=g.dataset.n,[x,y,cat,r,desc,src]=spots[n],chosen=n===picked;
+  const visible=chosen||(toggles[5].checked&&(!kind||cat===kind)&&(src||proposal.checked)&&(k>=1.35||kind||src&&['城','港','禁','关'].includes(cat)&&k>.56||['城','港'].includes(cat)&&k<=.56&&src));
+  g.style.display=visible?'':'none';
+  if(!visible)continue;
+  const scale=exporting?1.9:Math.min(1,Math.max(.68,k*.79));
+  g.setAttribute('transform','translate('+x+' '+y+') scale('+scale/k+')');
+  boxes.push([x*k-6*scale,y*k-6*scale,x*k+6*scale,y*k+6*scale]);
+  const t=g.querySelector('text');t.style.display='none';
+  if(labels&&(chosen||kind||exporting||k>=(src?1.52:2.05)))show.push([t,x*k,y*k,scale,chosen]);
+ }
+ show.sort((a,b)=>b[4]-a[4]);
+ for(const [t,x,y,scale,chosen] of show){
+  const w=font*t.textContent.length,h=font+3,pad=scale*8+2;
+  for(const [u,v] of [[pad,-h/2],[-w-pad,-h/2],[-w/2,pad],[-w/2,-h-pad],[6,6],[6,-h-6],[-w-6,6],[-w-6,-h-6]]){
+   const b=[x+u-1,y+v-1,x+u+w+1,y+v+h+1];
+   if(!isFree(b))continue;
+   boxes.push(b);t.setAttribute('x',u/scale);t.setAttribute('y',(v+font)/scale);t.setAttribute('font-size',font/scale);t.style.display='';break;
+  }
+ }
+}
 let z=1,cx=140,cy=405;
 const base=()=>Math.min((map.clientWidth-26)/960,(map.clientHeight-50)/850);
 function render(){
@@ -550,7 +1368,7 @@ function render(){
  });
  cx=Math.min(630,Math.max(-360,cx));cy=Math.min(850,Math.max(-40,cy));
  world.setAttribute('transform','translate('+map.clientWidth/2+' '+map.clientHeight/2+') scale('+k+') translate('+(-cx)+' '+(-cy)+')');
- $('#ratio').textContent=Math.round(z*100)+'%';
+ arrange();$('#ratio').textContent=Math.round(z*100)+'%';
 }
 function zoom(f,x=map.clientWidth/2,y=map.clientHeight/2){
  const k=base()*z;z=Math.max(.7,Math.min(14,z*f));
@@ -558,19 +1376,24 @@ function zoom(f,x=map.clientWidth/2,y=map.clientHeight/2){
  cx+=(x-map.clientWidth/2)*delta;cy+=(y-map.clientHeight/2)*delta;render();
 }
 function clearPlace(){
- card.hidden=true;$('#pin').setAttribute('visibility','hidden');
- document.querySelectorAll('[data-n].selected,#list .active').forEach(el=>el.classList.remove('active','selected'));
+ picked='';card.hidden=true;$('#pin').setAttribute('visibility','hidden');
+ document.querySelectorAll('[data-n].selected,#list .active').forEach(el=>el.classList.remove('active','selected'));arrange();
 }
 function choose(n,focus){
  clearPlace();side.classList.remove('open');
- const [x,y,info]=places[n];
+ const [x,y,info]=places[n];picked=n;
  document.querySelectorAll(n==='梵陆'?'#州域 path:nth-child(-n+4),text[data-n=梵陆]':'[data-n="'+n+'"]').forEach(el=>el.classList.add('selected'));
  $('#card h3').textContent=['东洋诸岛','南溟珠群','香风诸埠','嶂顶法域','海东藩庭'].includes(n)?'外藩 · 摘录':['梵陆','北麓雪堑','迦河平陆','炽原','南岬热港'].includes(n)?'梵陆 · 地理摘录':'舆地志 · 摘录';$('#card h2').textContent=n;$('#card p').textContent=info;card.hidden=false;
+ if(spots[n]){
+  const [,,k,r,,src]=spots[n];
+  $('#card h3').textContent=types[k]+' · '+r+' · '+(src?'见《'+src+'》':'图拟');
+  focus=true;
+ }
  if(n==='帝阙'){
  $('#pin').setAttribute('visibility','visible');
  }
  if(focus||n==="帝阙"||map.clientWidth<700||map.clientWidth/2+(x-cx)*base()*z<355){
- z=focus?(n==='帝阙'?6:n==='梵陆'?1.38:2.7):z;
+ z=spots[n]?Math.max(z,Math.min(12,4.3/base())):focus?(n==='帝阙'?6:n==='梵陆'?1.38:2.7):z;
  cx=(n==='梵陆'?-100:x)-(map.clientWidth>=700?157:0)/(base()*z);
  cy=y-(map.clientWidth<700?Math.min(180,card.offsetHeight/2+35):0)/(base()*z);render();
  }
@@ -581,15 +1404,30 @@ $('#menu').onclick=()=>side.classList.add('open');$('#dismiss').onclick=()=>side
 $('#closeCard').onclick=clearPlace;
 const search=$('input[type=search]');
 function list(){
- const results=Object.keys(places).filter(n=>n.includes(search.value.trim()));
+ const query=search.value.trim();
+ const results=Object.keys(places).filter(n=>{
+  const a=spots[n];
+  if(!a)return !kind&&n.includes(query);
+  return (!kind||a[2]===kind)&&(proposal.checked||a[5])&&(query||kind)&&[n,a[3],types[a[2]],a[5]?'':'图拟'].some(t=>t.includes(query));
+ });
  $('#list').replaceChildren();
  for(const n of results){
- const b=document.createElement('button');b.textContent=n;b.onclick=()=>{search.blur();choose(n,true);b.classList.add('active')};$('#list').append(b);
+ const b=document.createElement('button');b.textContent=n+(spots[n]&&!spots[n][5]?"＊":"");b.onclick=()=>{search.blur();choose(n,true);b.classList.add('active')};$('#list').append(b);
  }
  if(!results.length)$('#list').textContent='未收录';
 }
-search.oninput=list;search.onkeydown=e=>{if(e.key==='Enter')$('#list button')?.click()};list();
-const sets=['州域设色','州界','山林沙碛','江河湖泊','运河','城邑','地名','地形晕渲','陆路与航路','过水点'];
+for(const [k,v] of Object.entries(types)){
+ const b=document.createElement('button');b.textContent=v;b.title='筛选'+v+'，再点取消';
+ b.onclick=()=>{
+  kind=kind===k?'':k;search.value='';clearPlace();
+  for(const t of $('#kinds').children)t.classList.toggle('active',t===b&&!!kind);
+  if(kind)toggles[5].checked=true;
+  list();apply()
+ };$('#kinds').append(b)
+}
+proposal.onchange=()=>{clearPlace();list();render()};
+search.oninput=()=>{if(kind){kind='';$('#kinds .active')?.classList.remove('active');arrange()}list()};search.onkeydown=e=>{if(e.key==='Enter')$('#list button')?.click()};list();
+const sets=['州域设色','州界','山林沙碛','江河湖泊','运河','城邑与地标','地名','地形晕渲','陆路与航路','过水点'];
 const symbols=['◩','┄','山','≈','━','◉','文','▲','━','◇'],inks=['#aa8943','#715334','#497352','#367e91','#ae5536','#a33521','#193e36','#678452','#b34922','#17667a'];
 const range=$('input[type=range]');
 const toggles=sets.map((name,i)=>{
@@ -616,8 +1454,8 @@ function apply(){
  $('#过水').style.display=roads&&crossings?'':'none';
  toggles[9].disabled=!roads;
  $('#城邑').style.display=cities?'':'none';$('#题记与地名').style.display=labels?'':'none';
- $('#legend').innerHTML=[roads?'<span style="color:#b34922">━ 干道</span>　<span style="color:#814920">┄ 支路与山道　<span style="color:#155572">┄ 季风航路</span></span>':'',roads&&crossings?'<span style="color:#17667a">◇ 过水点</span>':'',cities?'<span>◉ 帝阙　● 城邑　⚓ 港埠</span>':'',water?'<span style="color:#23697c">━ 江河</span>':'',canal?'<span style="color:#a34428">━ 运河</span>':''].filter(Boolean).join('　');
- $('#legend').hidden=!$('#legend').innerHTML;
+ $('#legend').innerHTML=[roads?'<span style="color:#b34922">━ 干道</span>　<span style="color:#814920">┄ 支路与山道　<span style="color:#155572">┄ 季风航路</span></span>':'',roads&&crossings?'<span style="color:#17667a">◇ 过水点</span>':'',cities?'<span>◉ 帝阙　城镇 · 港口 · 关隘 · 禁地 · 驿渡</span>':'',water?'<span style="color:#23697c">━ 江河</span>':'',canal?'<span style="color:#a34428">━ 运河</span>':''].filter(Boolean).join('　');
+ arrange();$('#legend').hidden=!$('#legend').innerHTML;
 }
 for(const [name,bits] of Object.entries(modes)){
  const b=document.createElement('button');b.textContent=name;b.onclick=()=>{range.value=['地形','路网'].includes(name)?32:100;toggles.forEach((t,i)=>t.checked=bits[i]==='1');apply()};$('nav').append(b)
@@ -634,7 +1472,7 @@ function gesture(){
 }
 map.onpointerdown=e=>{
  if(e.button!==0)return;
- if(!pointers.size){target=e.target.dataset.n;dragged=false;start=e}else dragged=true;
+ if(!pointers.size){target=e.target.closest('[data-n]')?.dataset.n;dragged=false;start=e}else dragged=true;
  pointers.set(e.pointerId,e);map.setPointerCapture(e.pointerId);
 };
 map.onpointermove=e=>{
