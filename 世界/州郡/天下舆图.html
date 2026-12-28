@@ -543,7 +543,7 @@ nav{grid-template-columns:repeat(5,1fr)}
 </main>
 <aside>
 <header><span class="seal">山河</span><div><b>天下舆图</b><small>赤陆 · 梵陆 · 九州</small></div><button id="dismiss">×</button></header>
-<section><button id="weatherOpen" style="width:100%;background:#214d44;color:#fff4da;margin-bottom:9px">风土图考 · 气候、季风与洋流</button><input type="search" placeholder="搜神族、州名或地点" aria-label="搜索地名"><div id="kinds"></div><label id="proposal"><input type="checkbox" checked>显示图拟地点 <small>＊ 仅地图</small></label><div id="list"></div></section>
+<section><button id="geoOpen" style="width:100%;background:#814c32;color:#fff4da;margin-bottom:6px">地质构造 · 板块与地貌</button><button id="weatherOpen" style="width:100%;background:#214d44;color:#fff4da;margin-bottom:9px">风土图考 · 气候、季风与洋流</button><input type="search" placeholder="搜神族、州名或地点" aria-label="搜索地名"><div id="kinds"></div><label id="proposal"><input type="checkbox" checked>显示图拟地点 <small>＊ 仅地图</small></label><div id="list"></div></section>
 <section><h3>图式</h3><nav></nav></section>
 <section><h3>叠图</h3><div id="layers"></div><div id="key"><span>高山雪岭</span>平原低谷<div></div>相对高程示意 · 西北向光照</div><label>州色浓淡<input type="range" min="0" max="100" value="32"></label></section>
 <footer>神族各州相邻关系、海程和驿线为示意。<br>拖动移图 · 滚轮或双指缩放<br>放大查看地标，点选读志<br>再次点击类别取消筛选。地标位置均为示意。<br>梵陆四区为地貌分区。雪隘与季风航路均作示意。<br>路线及过水点依地势推演，未定桥渡。<br>山川与外海岛位为示意，锚记为港埠。</footer>
@@ -1581,6 +1581,129 @@ const styles={
  驿:['#95621c','<path d="M-3 5V-5L5-2 -2 1V5Z"/>'],
  渡:['#236960','<path d="M-6 0H6L3 4H-3ZM-3-1L1-5V-1Z"/>']
 };
+// 舆图投影修订。控制点使用专题图坐标，位移在椭圆边缘平滑归零。
+const bends=[
+ // 天垣西缘、东部海湾与雾锚海峡
+ [50,139,40,68,-10,4],[108,198,43,36,7,-12],[151,136,38,35,-12,4],[213,143,22,34,5,1],
+ // 神族南岸、白色高原前缘
+ [248,233,34,45,-9,12],[285,204,32,43,6,-14],[320,198,28,40,-4,12],
+ [351,228,39,47,13,12],[381,194,31,44,6,-14],[423,180,39,39,7,11],
+ // 西荒南缘与梵陆山前弧
+ [476,180,44,38,-5,-10],[536,170,57,51,8,17],
+ [632,186,74,68,-7,-17],[711,198,84,64,-4,13],[784,212,60,73,9,-9],
+ [621,268,47,64,12,-5],[694,355,48,55,-10,14],[753,297,50,55,14,-9],
+ // 赤陆古陆缘、九州海湾与东洋岛弧
+ [274,321,42,47,-14,-2],[313,360,42,48,3,-13],[347,294,44,40,-7,-12],
+ [368,361,40,39,-9,10],[412,334,45,51,13,-4],[396,391,35,36,7,7],
+ [965,150,43,50,-13,1],[968,226,40,41,10,5],[1020,195,40,60,12,1],
+ [1001,249,40,42,-9,7],[944,269,47,39,-4,-12],[875,340,42,53,10,8]
+];
+function deform(x,y,list=bends){
+ let u=x,v=y;
+ for(const [a,b,w,h,dx,dy] of list){
+  const r=1-((x-a)/w)**2-((y-b)/h)**2;
+  if(r>0){u+=dx*r*r;v+=dy*r*r}
+ }
+ return [u,v];
+}
+function atlasPoint(x,y){
+ const [u,v]=deform(x/2+750,y/2);
+ return [+((u-750)*2).toFixed(2),+(v*2).toFixed(2)];
+}
+// 地形栅格按反向坐标采样，矢量边界、河道和地名按正向坐标投影。
+function reliefProjection(el){
+ const x=+el.getAttribute('x'),w=+el.getAttribute('width'),h=+el.getAttribute('height');
+ const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+ const ctx=canvas.getContext('2d'),field=ctx.createImageData(w,h);
+ new Uint32Array(field.data.buffer).fill(0xff008080);
+ for(let j=0;j<h;j++){
+  const y=(j+.5)/2,row=bends.filter(b=>Math.abs(y-b[1])<b[3]);
+  for(let i=0;i<w;i++){
+   const a=(i+x+.5)/2+750;
+   if(!row.some(b=>Math.abs(a-b[0])<b[2]))continue;
+   let u=a,v=y;
+   for(let k=0;k<12;k++){
+    const [p,q]=deform(u,v,row);
+    u+=a-p;v+=y-q;
+    if(Math.abs(a-p)+Math.abs(y-q)<.003)break;
+   }
+   const at=4*(j*w+i);
+   field.data[at]=127.5+(u-a)*6;field.data[at+1]=127.5+(v-y)*6;
+  }
+ }
+ ctx.putImageData(field,0,0);
+ const id='warp'+el.id;
+ world.querySelector('defs').insertAdjacentHTML('beforeend',
+  '<filter id="'+id+'" color-interpolation-filters="sRGB" x="0%" y="0%" width="100%" height="100%"><feImage href="'+canvas.toDataURL()+'" preserveAspectRatio="none" result="offset"/><feDisplacementMap in="SourceGraphic" in2="offset" scale="85" xChannelSelector="R" yChannelSelector="G"/></filter>');
+ el.setAttribute('filter','url(#'+id+')');
+}
+for(const img of world.querySelectorAll('image'))reliefProjection(img);
+// 转为绝对坐标后再投影，避免弯曲海岸上的相对线段、支流和道路错位。
+function projectPath(d){
+ const tokens=d.match(/[a-zA-Z]|-?(?:\d+\.?\d*|\.\d+)/g);
+ const count={M:2,L:2,C:6,S:4,Q:4,T:2,H:1,V:1};
+ let i=0,x=0,y=0,sx=0,sy=0,op='',out='';
+ while(i<tokens.length){
+  if(/[a-zA-Z]/.test(tokens[i]))op=tokens[i++];
+  const key=op.toUpperCase(),rel=op!==key;
+  if(key==='Z'){out+='Z';x=sx;y=sy;continue}
+  if(!count[key])return d;
+  if(key==='H'||key==='V'){
+   if(key==='H')x=+tokens[i++]+(rel?x:0);else y=+tokens[i++]+(rel?y:0);
+   out+='L'+atlasPoint(x,y).join(',');
+   continue;
+  }
+  const ux=rel?x:0,uy=rel?y:0;
+  out+=key;
+  for(let k=0;k<count[key];k+=2){
+   x=+tokens[i++]+ux;y=+tokens[i++]+uy;
+   out+=(k?' ':'')+atlasPoint(x,y).join(',');
+  }
+  if(key==='M'){sx=x;sy=y;op=rel?'l':'L'}
+ }
+ return out;
+}
+for(const el of world.querySelectorAll('[transform],text,circle,path')){
+ if(el.closest('defs,#pin')||el.parentNode.closest('[transform]'))continue;
+ const tr=el.getAttribute('transform');
+ if(tr){
+  el.setAttribute('transform',tr.replace(/translate\(([-.\d]+)[, ]+([-.\d]+)\)/,(_,x,y)=>'translate('+atlasPoint(+x,+y).join(' ')+')'));
+ }else if(el.tagName==='path'){
+  const d=el.getAttribute('d');
+  if(!d)continue;
+  el.setAttribute('d',projectPath(d));
+ }else{
+  const a=el.tagName==='circle'?'cx':'x',b=a==='cx'?'cy':'y';
+  if(!el.hasAttribute(a))continue;
+  const [x,y]=atlasPoint(+el.getAttribute(a),+el.getAttribute(b));
+  el.setAttribute(a,x);el.setAttribute(b,y);
+ }
+}
+for(const p of [...Object.values(places),...Object.values(spots)])[p[0],p[1]]=atlasPoint(p[0],p[1]);
+// 西荒的两列低山与湖盆沿旧商道两侧展开。坡线采用固定种子，缩放后不重新抽样。
+const uplands=document.createElementNS(world.namespaceURI,'g');
+uplands.id='uplands';uplands.setAttribute('pointer-events','none');
+uplands.setAttribute('transform','translate(-1500 0) scale(2)');
+function uplandRelief(){
+ let seed=127,svg='';
+ const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+ for(const [start,end,alt,phase] of [[451,561,122,0],[462,587,159,1],[527,599,115,3]]){
+  const ridge=[],shade=[],light=[];
+  for(let x=start;x<=end;x+=1.1){
+   const h=Math.sin(Math.PI*(x-start)/(end-start));
+   const y=alt+Math.sin(x*.065+phase)*6+Math.sin(x*.18)*1.5+rand()*2;
+   const depth=h*(3+rand()*8);
+   ridge.push(x+','+y);
+   shade.push((x-2*depth/3)+','+(y+depth));
+   light.push((x+depth*.45)+','+(y-depth*.47));
+   if(depth>1)svg+='<path d="M'+ridge.at(-1)+'L'+shade.at(-1)+'" fill="none" stroke="#73482e" stroke-width=".7" opacity=".26"/>';
+  }
+  svg+='<path d="M'+ridge.join('L')+'L'+shade.reverse().join('L')+'Z" fill="#815430" opacity=".27"/><path d="M'+ridge.join('L')+'L'+light.reverse().join('L')+'Z" fill="#fff2d3" opacity=".54"/>';
+ }
+ return svg+'<path d="M487 144l5 -2 4 1 5 -2 4 2 4 -1 -2 3 -7 2 -5 -1 -4 2Z" fill="#96b4a4" stroke="#eee1ba" stroke-width="1.1"/>';
+}
+uplands.innerHTML=uplandRelief();
+document.getElementById('州域').before(uplands);
 let kind='',picked='',exporting=false;
 for(const label of document.querySelectorAll('#题记与地名 text')){
  if(spots[label.textContent])label.remove();
@@ -1785,17 +1908,21 @@ home();
 #weather i{display:inline-block;width:21px;height:10px;margin-right:5px;border-radius:2px}
 #weather #chart text{font-size:12px;stroke-width:2.6px}
 #weather #grid text{font:10px Georgia}
-#weather small{color:#475f57}#weather #notes{color:#25463e}
+#weather small{color:#475f57}#weather svg.bathymetry{background:radial-gradient(#8cb9bb,#477f93)}
+#weather #notes{color:#25463e}
+#weather:not(.geo) .geoOnly,#weather.geo span:has([data-layer]),#weather.geo span:has([data-season]),#weather .tools [hidden]{display:none}
 #weather .tools span{display:flex;gap:3px}
 #weather button{padding:5px 9px}
 #weather svg{touch-action:none;cursor:grab;background:radial-gradient(#d5e8df,#93babc)}
 @media(max-width:700px){#weather .tools{gap:4px;padding:5px}#weather .info,#weather .key,#weather button{font-size:12px;padding:4px}#weather b{display:none}}
 </style>
 <dialog id="weather" aria-label="风土图考">
-<div class="tools"><b>风土图考</b>
+<div class="tools"><b id="topic">风土图考</b>
+<span class="geoOnly"><button data-geo="overview">合览</button><button data-geo="plates">板块运动</button><button data-geo="rocks">地质构造</button><button data-geo="depth">海底地形</button><button data-geo="active">地质活动</button><button data-geo="past">地质演化</button></span>
+<span id="eras" hidden><button data-age="early">古陆裂离</button><button data-age="middle">古海收缩</button><button data-age="now">近今格局</button></span>
 <span><button data-layer="all">合览</button><button data-layer="land">气候</button><button data-layer="air">季风</button><button data-layer="sea">洋流</button></span>
 <span><button data-season="summer">北半球夏季</button><button data-season="winter">北半球冬季</button></span>
-<span><button data-zone="world">全域</button><button data-zone="west">西海诸州</button><button data-zone="red">赤陆州</button><button data-zone="fan">梵陆</button><button data-zone="east">九州</button></span>
+<span><button data-zone="world">全域</button><button data-zone="west">西海诸州</button><button class="geoOnly" data-zone="inland">西荒</button><button data-zone="red">赤陆州</button><button data-zone="fan">梵陆</button><button data-zone="east">九州</button></span>
 <button id="weatherClose">返回舆图 ×</button></div>
 <div class="key" id="legend"></div>
 <svg id="chart" viewBox="0 -10 1100 490" aria-label="气候分区与季节环流，可拖动或滚轮缩放">
@@ -1803,8 +1930,10 @@ home();
 <g id="terrain" transform="translate(750 0) scale(.5)"></g>
 <mask id="shore" maskUnits="userSpaceOnUse" x="0" y="0" width="1100" height="480" style="mask-type:alpha"><use href="#terrain"/></mask>
 <filter id="soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="5"/></filter>
+<filter id="shelfFilter" x="-10%" y="-20%" width="120%" height="140%"><feMorphology in="SourceAlpha" operator="dilate" radius="9"/><feGaussianBlur stdDeviation="2" result="blur"/><feFlood flood-color="#93d6cb"/><feComposite in2="blur" operator="in"/></filter>
 <g id="heads"></g>
 </defs>
+<use id="shelf" href="#terrain" filter="url(#shelfFilter)" style="display:none"/>
 <use href="#terrain"/>
 <g mask="url(#shore)" opacity=".65" id="belts"><g filter="url(#soft)">
 <rect width="1100" height="430" fill="#77ac78"/>
@@ -1818,15 +1947,16 @@ home();
 <path fill="#dd9945" d="M212 207Q296 214 385 193L382 257H212Z"/>
 <path fill="#897e9d" d="M593 142L766 166 787 136 838 134 888 278 848 289 792 233 746 206 620 202Z M284 145L357 134 383 175 322 183Z M39 115L58 108 90 189 76 203Z M393 366L405 305 422 316 410 376Z"/>
 </g></g>
-<g id="grid"></g><g id="streams"></g><g id="breeze"></g><g id="regions"></g>
+<g id="grid"></g><g id="streams"></g><g id="breeze"></g><g id="regions"></g><g id="structure"></g>
 </svg>
-<div class="info" aria-live="polite"><div id="notes"></div><small>以南溟珠群附近为赤道，按类地自转与倾角估算。色带示常年气候，箭头示季节主向。缺少实测高程、水深与温盐资料，分界及流路均为推断。可拖动、滚轮缩放。</small></div>
+<div class="info" aria-live="polite"><div id="notes"></div><small id="caveat">以南溟珠群附近为赤道，按类地自转与倾角估算。色带示常年气候，箭头示季节主向。缺少实测高程、水深与温盐资料，分界及流路均为推断。可拖动、滚轮缩放。</small></div>
 </dialog>
 <script>
 (()=>{
  const panel=document.getElementById('weather'),get=id=>panel.querySelector('#'+id),chart=get('chart');
- const state={layer:'all',season:'summer',zone:'world'};
- const views={world:[0,-10,1100,490],west:[0,-10,570,300],red:[185,244,355,210],fan:[482,85,415,355],east:[739,-10,361,455]};
+ const weatherNote=get('caveat').textContent;
+ const state={geo:'overview',age:'early',layer:'all',season:'summer',zone:'world'};
+ const views={inland:[367,35,323,238],world:[0,-10,1100,490],west:[0,-10,570,300],red:[185,244,355,210],fan:[482,85,415,355],east:[739,-10,361,455]};
  const palette={'寒带与亚寒带':'#92b9ce','温带林地与草原':'#77ac78','海洋性暖温带':'#d6d970','夏干冬雨区':'#dd9945','干旱及半干旱':'#e1b157','高山高原':'#897e9d','暖湿季风区':'#43a99c','热带季雨区':'#c4bc5e','赤道及热带湿润区':'#168265'};
  const inks=['#00564d','#754125','#bb4428','#205ba2','#763d95'];
  const labels=arr=>arr.map(([x,y,t])=>`<text x="${x}" y="${y}">${t}</text>`).join('');
@@ -1835,6 +1965,7 @@ home();
    const img=document.getElementById(id).cloneNode(false);
    img.removeAttribute('id');img.style.display='inline';get('terrain').append(img);
   }
+  const hills=uplands.cloneNode(true);hills.removeAttribute('id');get('terrain').append(hills);
   get('heads').innerHTML=inks.map((c,i)=>`<marker id="tip${i}" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="10" refX="10" refY="5" orient="auto"><path fill="${c}" d="M0 0L11 5 0 10 3 5Z"/></marker>`).join('');
   get('grid').innerHTML=[60,45,30,15,0,-15].map(n=>{
    const y=365-n/.18,t=n?Math.abs(n)+'°'+(n>0?'N':'S'):'0°';
@@ -1848,18 +1979,125 @@ home();
  const summerWind=['M508 405Q458 355 592 258','M590 404Q551 347 650 276','M749 359Q809 306 756 250','M1067 294Q981 275 946 192','M1062 203Q1000 169 953 151','M456 395Q405 371 413 331','M205 390Q171 325 286 303'];
  const winterWind=['M687 218Q626 231 565 330','M770 245Q725 288 701 337','M918 93Q978 167 1004 261','M879 157Q893 258 947 327','M508 269Q470 310 415 322','M330 250Q283 304 253 363'];
  // 西海低纬回流北折，绕雾锚南端入湾。冬季西风带南移。
- const westSea=['M227 253Q163 266 145 226','M145 222C145 200 161 173 194 177Q218 185 238 173','M185 173Q160 149 170 121'];
+ const westSea=['M227 253Q163 266 145 226','M145 222C145 200 161 173 194 177Q218 185 237 178','M185 173Q160 149 170 121'];
+ // 地质图与气候图共享海陆投影、缩放和分区，构造线均为解释性模型。
+ const strata={
+  world:'沿九州东岸看去，海湾与山岬勾出陆地轮廓。板块交界另须循山带、火山列岛的走向推求，单凭海岸难定其所在。',
+  west:'冠井州的长半岛伸入内海，炽岬州一面临湾，一面望洋。若两片古陆曾在此相撞，白色高原的隆起便有了一种解释。',
+  inland:'天脊雪岭一路向西没入高原，西荒道上另有大盐湖。若湖盆四周封闭，溪流带来的盐分无处外泄，湖水蒸发后，盐分逐渐积聚。',
+  red:'赤陆州远悬南海之外，沿岸多亮湾深港，腹地见赤土与盐湖。按图中推演，南部海盆逐渐张开，赤陆州遂与原来的大陆分离。',
+  fan:'北麓雪堑东西横亘，南坡悬冰川的融水汇成迦河。图中推测，梵陆北移，与北方大陆相撞，挤压隆起的山岭横贯今日北境。',
+  east:'船出九州东岸，先见商岛，再过火山锻岛，外层多雾祠孤礁。若外洋板块向西俯冲，便可解释海上火山为何沿诸岛成列。'
+ };
+ const westTrench='M33 46Q15 127 42 195L64 225';
+ const eastTrench='M1058 122Q1092 219 972 300';
+ const ridge='M355 472L373 439 363 413 337 403 333 390 291 399 244 385 231 356 206 327 195 291 168 252 190 214 184 186 168 156 171 118 178 73 191 7';
+ const collision='M600 156Q661 216 724 223T805 217Q852 228 867 274';
+ const folds=['M245 205Q292 141 348 154T441 149','M411 136Q474 102 533 127T609 130','M456 167Q509 144 570 179T619 166'];
+ const faults=['M786 185L824 174 867 150 909 142','M795 202L834 242 848 293','M704 345L718 304 761 277','M311 294L373 315 406 373'];
+ const arcs=['M68 102Q40 146 78 190','M1033 155Q1046 219 987 255'];
+ const tectColors=['#964022','#774772','#116478','#a66b24','#ae2826'];
+ function lineSet(paths,i,width,dash=''){
+  return paths.map(d=>`<path d="${d}" stroke="#fff3da" stroke-width="${width+1.6}" opacity=".73"/><path d="${d}" stroke="${tectColors[i]}" stroke-width="${width}" stroke-dasharray="${dash||'none'}"/>`).join('');
+ }
+ function symbols(paths,kind){
+  return paths.map(d=>{
+   const path=document.createElementNS(chart.namespaceURI,'path');path.setAttribute('d',d);
+   let out='';
+   for(let t=9;t<path.getTotalLength()-3;t+=kind==='fire'?26:14){
+    const p=path.getPointAtLength(t),q=path.getPointAtLength(t+1);
+    const deg=Math.atan2(q.y-p.y,q.x-p.x)*180/Math.PI;
+    out+=kind==='fire'?`<path d="M-5 4L0 -6 5 4Z" transform="translate(${p.x} ${p.y})" fill="#ae2826" stroke="#ffefc7"/>`:
+     `<path d="M-4 0L0 ${kind==='east'?6:-6} 4 0Z" transform="translate(${p.x} ${p.y}) rotate(${deg})" fill="#964022"/>`;
+   }
+   return out;
+  }).join('');
+ }
+ function geology(){
+  const {geo,zone,age}=state,all=geo==='overview',history=geo==='past';
+  const plates=geo==='plates',ocean=geo==='depth',active=geo==='active';
+  const old=all||geo==='rocks'||(history&&age!=='early');
+  const modern=!history||age==='now',split=!history||age==='early';
+  const coast=all||ocean||plates||history;
+  const edge=modern&&(all||ocean||plates||active||history);
+  const legend={},names=[],body=[];
+  get('shelf').style.display=ocean?'':'none';
+  chart.classList.toggle('bathymetry',ocean);
+  if(ocean)legend['近岸陆架示意']='#93d6cb';
+  if(plates){
+   legend['天垣侧']='#e5ac58';legend['梵陆侧']='#8987cd';legend['东洋侧']='#da875d';
+   body.push('<g opacity=".21" stroke="none"><path fill="#e5ac58" d="M0 -10H191L187 73 173 112 196 163 184 186 190 214 168 252 195 291 206 327 231 356 244 385 291 399 333 390 337 403 363 413 373 439 355 472H0Z"/><path fill="#8987cd" d="M603 156Q661 216 724 223T805 217L867 274 840 425 515 452Z"/><path fill="#da875d" d="M1058 122Q1092 219 972 300L1100 356V103Z"/></g>');
+   names.push([102,141,'天垣陆块'],[354,97,'神族陆块'],[917,127,'九州陆块'],[691,273,'梵陆陆块'],[347,330,'赤陆古陆块']);
+  }
+  if(coast&&split){
+   body.push(lineSet([ridge,'M373 439L489 426 555 453 652 448 755 465 818 446 895 466 996 446'],2,2.6,'10 3'));
+   legend['推定扩张脊']=tectColors[2];names.push([141,309,'西海洋脊'],[575,439,'南洋脊']);
+  }
+  if(edge){
+   body.push(lineSet([westTrench,eastTrench],0,2.7),symbols([westTrench],'west'),symbols([eastTrench],'east'));
+   legend['海沟 · 齿朝上覆侧']=tectColors[0];names.push([1026,300,'东洋海沟']);
+  }
+  if(old||plates||active){
+   if(!history||modern){
+    body.push(lineSet([collision],0,3.2),symbols([collision],'west'));
+    legend['陆陆碰撞带']=tectColors[0];names.push([707,198,'北麓雪堑']);
+   }
+   if(old||plates){
+    body.push(lineSet(folds,3,3,'7 3'));
+    legend['古造山带']=tectColors[3];names.push([343,178,'白色高原'],[518,116,'极西高原']);
+   }
+   if(!plates){
+    body.push(lineSet(faults,1,2,'5 3'));
+    legend['断裂推测线']=tectColors[1];
+    if(!active){
+    for(const [x,y,rx,ry] of [[505,146,34,9],[344,333,41,14],[684,244,49,9]]){
+     body.push(`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#f2cc74" fill-opacity=".58" stroke="#87572d" stroke-dasharray="3 2"/>`);
+    }
+    legend['沉积盆地']='#e7bb62';names.push([523,153,'西荒湖盆'],[344,337,'盐湖盆地'],[683,248,'迦河平陆']);
+    }
+   }
+  }
+  if(active||all){
+   body.push(symbols(arcs,'fire'));legend['火山带示意']=tectColors[4];
+   if(active){
+    body.unshift(`<g stroke="#ab3425" opacity=".24" stroke-width="20">${[collision,westTrench,eastTrench,...faults].map(d=>'<path d="'+d+'"/>').join('')}</g>`);
+    legend['潜在地震带']='#d18369';
+   }
+  }
+  if(all||plates||history){
+   const arrows=history&&age==='middle'?['M345 220L331 178','M532 74L527 114']:['M146 282L105 267','M218 273L260 252','M551 432L555 397','M548 458L548 477'];
+   if(modern)arrows.push('M1089 222L1058 214','M4 157L22 152','M646 301L652 247','M746 289L751 242','M754 154L749 184');
+   body.push(flow(0,arrows));legend['相对运动方向']=inks[0];
+  }
+  if(!plates)names.push([104,150,'天垣州'],[205,103,'雾锚州'],[277,180,'绣穗州'],[941,166,'九州'],[995,209,'东洋诸岛'],[697,311,'炽原'],[347,(history&&split)||ocean?335:368,'赤陆州']);
+  get('structure').innerHTML='<g fill="none" stroke-linejoin="round">'+body.join('')+'</g>'+labels(names);
+  get('legend').innerHTML=Object.entries(legend).map(([t,c])=>`<span><i style="background:${c}"></i>${t}</span>`).join('');
+  const note=history?{early:'古陆裂离 · 西海与南部海盆扩展，陆块渐分。',middle:'古海收缩 · 陆块汇聚，白色高原与西荒山系在挤压中隆起。',now:'近今格局 · 梵陆向北挤压，东洋洋壳向西俯冲。'}[age]+'各期为构造推演，沿用今日海岸定位。':strata[zone];
+  get('notes').textContent=note;
+  get('eras').hidden=!history;
+  get('caveat').textContent='构造推演 · '+(ocean?'陆架按岸距概绘，未测水深。':plates?'色块仅示部分陆块与大洋板块的方位，箭头为局部相对运动。':'构造线、运动方向、火山及地震带均为假说。')+'可拖动或滚轮缩放。';
+ }
+
  function render(){
+  for(const b of panel.querySelectorAll('button[data-geo],button[data-age],button[data-zone]')){
+   const k=Object.keys(b.dataset)[0];b.setAttribute('aria-pressed',state[k]===b.dataset[k]);
+  }
+  const geo=panel.classList.contains('geo');
+  for(const id of ['regions','breeze','streams','belts'])get(id).style.display=geo?'none':'';
+  if(!geo)chart.classList.remove('bathymetry');
+  get('structure').style.display=geo?'':'none';
+  if(geo)return geology();
+  get('eras').hidden=true;get('shelf').style.display='none';get('caveat').textContent=weatherNote;
   const {layer,season,zone}=state,summer=season==='summer';
   const westerlies=summer?['M12 91Q82 68 153 93','M163 95Q243 111 330 99']:['M14 131Q77 103 150 123','M155 126Q224 148 316 135','M107 211Q188 198 282 182'];
   const air=layer==='air'||layer==='all',sea=layer==='sea'||layer==='all',land=layer==='land'||layer==='all';
   get('belts').style.display=land?'':'none';
   get('breeze').innerHTML=air?flow(summer?0:1,summer?summerWind:winterWind)+flow(0,['M1067 451Q1020 422 969 413',...westerlies,'M684 102Q746 82 793 114'])+flow(1,['M535 264Q475 217 408 229','M198 277Q133 243 94 251']):'';
   get('streams').innerHTML=sea?
-   flow(2,['M1079 340Q1039 325 1049 257T1060 105',...westSea,'M568 419Q381 430 190 414','M930 443Q817 421 638 432'])+
-   flow(3,['M33 80Q22 162 54 221','M237 44Q253 77 231 109','M228 191Q209 214 225 242','M1063 12Q1048 45 1068 91'])+
-   flow(4,summer?['M469 376Q588 348 663 388Q746 413 782 344','M784 322Q818 285 853 310']:['M852 309Q792 283 759 364Q713 407 630 383','M615 377Q542 352 461 381']):'';
-  get('regions').innerHTML=labels(common)+labels(air?[[161,summer?74:109,summer?'夏季西风':'冬季西风'],[466,206,'东北信风'],[571,302,summer?'西南季风':'东北季风'],[1011,316,summer?'东南季风':'冬季风']]:[])+labels(sea?[[180,194,'西海暖流'],[259,58,'寒流'],[703,414,summer?'季风流东行':'季风流西行'],[359,449,'南赤道暖流'],[1034,63,'寒流'],[1022,282,'暖流']]:[]);
+   flow(2,['M1079 340Q1042 325 1058 257T1064 105',...westSea,'M568 419Q381 430 190 414','M930 443Q817 421 638 432'])+
+   flow(3,['M33 80Q22 162 54 221','M237 44Q253 77 231 109','M225 191Q202 214 215 242','M1063 12Q1048 45 1068 91'])+
+   flow(4,summer?['M469 376Q588 348 663 403Q746 419 782 344','M784 322Q818 285 853 310']:['M852 309Q792 283 759 364Q713 433 630 389','M615 377Q542 352 461 381']):'';
+  get('regions').innerHTML=labels(common)+labels(air?[[161,summer?74:109,summer?'夏季西风':'冬季西风'],[466,206,'东北信风'],[571,302,summer?'西南季风':'东北季风'],[1011,316,summer?'东南季风':'冬季风']]:[])+labels(sea?[[180,194,'西海暖流'],[259,58,'寒流'],[710,420,summer?'季风流东行':'季风流西行'],[359,449,'南赤道暖流'],[1034,63,'寒流'],[1022,282,'暖流']]:[]);
   const key={...land?palette:{},...air?{'虚线 · 偏南风及西风':inks[0],'虚线 · 偏北风':inks[1]}:{},...sea?{'暖流':inks[2],'寒流':inks[3],'季风流':inks[4]}:{}};
   get('legend').innerHTML=Object.entries(key).map(([t,c])=>`<span><i style="background:${c}"></i>${t}</span>`).join('');
   const local={world:'西海暖流与西风使神族西岸低地冬季较同纬度的九州内陆温和。北麓雪堑与嶂顶法域阻挡暖湿气流，山前与山后雨量悬殊。',west:'北纬 30° 至 45° 间，绣穗州河谷冬季温和。白色高原西坡多雨，高处仍寒，山后暖湿气流减弱。炽岬州夏干冬雨。',red:'赤陆州腹地约北纬 4°，两季水汽来源不同。东山可遮挡东风，若西南方也有山地阻隔，封闭盆地才更易积盐。图中干区范围仍待地形验证。',fan:'梵陆西缘山地截留夏季水汽，炽原背风少雨。焚盐谷的失水异象仅限谷内。',east:'九州东南临海，向西北渐干。嶂顶高寒，炽西州远海且背风，冬夏温差大。'};
@@ -1874,7 +2112,15 @@ home();
  }
  let box,drag;
  function view(v){box=v;chart.setAttribute('viewBox',v.join(' '))}
- document.getElementById('weatherOpen').onclick=()=>{panel.showModal();if(!box){init();view(views.world)}render()};
+ function openTopic(geo){
+  panel.classList.toggle('geo',geo);
+  const title=geo?'地质构造':'风土图考';
+  get('topic').textContent=title;panel.setAttribute('aria-label',title);chart.setAttribute('aria-label',title+'，可拖动或滚轮缩放');
+  panel.showModal();if(!box)init();
+  state.zone='world';view(views.world);render();
+ }
+ document.getElementById('weatherOpen').onclick=()=>openTopic(false);
+ document.getElementById('geoOpen').onclick=()=>openTopic(true);
  panel.onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b===get('weatherClose'))return panel.close();
