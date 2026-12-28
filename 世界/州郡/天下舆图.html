@@ -543,7 +543,7 @@ nav{grid-template-columns:repeat(5,1fr)}
 </main>
 <aside>
 <header><span class="seal">山河</span><div><b>天下舆图</b><small>赤陆 · 梵陆 · 九州</small></div><button id="dismiss">×</button></header>
-<section><button id="weatherOpen" style="width:100%;background:#214d44;color:#fff4da;margin-bottom:9px">气候推演 · 赤陆南移与季风</button><input type="search" placeholder="搜神族、州名或地点" aria-label="搜索地名"><div id="kinds"></div><label id="proposal"><input type="checkbox" checked>显示图拟地点 <small>＊ 仅地图</small></label><div id="list"></div></section>
+<section><button id="weatherOpen" style="width:100%;background:#214d44;color:#fff4da;margin-bottom:9px">风土图考 · 气候、季风与洋流</button><input type="search" placeholder="搜神族、州名或地点" aria-label="搜索地名"><div id="kinds"></div><label id="proposal"><input type="checkbox" checked>显示图拟地点 <small>＊ 仅地图</small></label><div id="list"></div></section>
 <section><h3>图式</h3><nav></nav></section>
 <section><h3>叠图</h3><div id="layers"></div><div id="key"><span>高山雪岭</span>平原低谷<div></div>相对高程示意 · 西北向光照</div><label>州色浓淡<input type="range" min="0" max="100" value="32"></label></section>
 <footer>神族各州相邻关系、海程和驿线为示意。<br>拖动移图 · 滚轮或双指缩放<br>放大查看地标，点选读志<br>再次点击类别取消筛选。地标位置均为示意。<br>梵陆四区为地貌分区。雪隘与季风航路均作示意。<br>路线及过水点依地势推演，未定桥渡。<br>山川与外海岛位为示意，锚记为港埠。</footer>
@@ -1781,76 +1781,110 @@ home();
 #weather .lat text{font:17px Georgia;stroke-width:3}
 #weather .info{padding:10px 3%;line-height:1.6;border-top:1px solid #baa578}
 #weather .info div{color:#834326}
-#weather .winds{fill:none;stroke-width:7;stroke-linecap:round}
-@media(max-width:700px){#weather .tools{gap:3px;font-size:14px}#weather .info{font-size:13px}#weather button{padding:6px}}
+#weather .key{display:flex;gap:5px 16px;flex-wrap:wrap;padding:7px 2%;font-size:14px;background:#eee5cc}
+#weather i{display:inline-block;width:21px;height:10px;margin-right:5px;border-radius:2px}
+#weather #chart text{font-size:12px;stroke-width:2.6px}
+#weather #grid text{font:10px Georgia}
+#weather small{color:#475f57}#weather #notes{color:#25463e}
+#weather .tools span{display:flex;gap:3px}
+#weather button{padding:5px 9px}
+#weather svg{touch-action:none;cursor:grab;background:radial-gradient(#d5e8df,#93babc)}
+@media(max-width:700px){#weather .tools{gap:4px;padding:5px}#weather .info,#weather .key,#weather button{font-size:12px;padding:4px}#weather b{display:none}}
 </style>
-<dialog id="weather" aria-label="气候推演">
+<dialog id="weather" aria-label="风土图考">
 <div class="tools"><b>风土图考</b>
-<span><button data-pos="0">赤陆原位</button><button data-pos="330">南移试排</button></span>
-<span><button data-wind="wet">淋雨季</button><button data-wind="dry">凉风季</button></span>
-<span><button data-area="all">全域</button><button data-area="west">赤陆</button><button data-area="east">梵陆与九州</button></span>
+<span><button data-layer="all">合览</button><button data-layer="land">气候</button><button data-layer="air">季风</button><button data-layer="sea">洋流</button></span>
+<span><button data-season="summer">北半球夏季</button><button data-season="winter">北半球冬季</button></span>
+<span><button data-zone="world">全域</button><button data-zone="west">西海诸州</button><button data-zone="red">赤陆州</button><button data-zone="fan">梵陆</button><button data-zone="east">九州</button></span>
 <button id="weatherClose">返回舆图 ×</button></div>
-<svg viewBox="-1520 -20 2200 1220" aria-label="假设纬线、南半球副热带干燥带与季风示意">
+<div class="key" id="legend"></div>
+<svg id="chart" viewBox="0 -10 1100 490" aria-label="气候分区与季节环流，可拖动或滚轮缩放">
 <defs>
-<g id="climLand"></g>
-<clipPath id="climRest"><path d="M-1450 -5H610V825H-1450Z M-1000 540V823H-590V540Z" clip-rule="evenodd"/></clipPath>
-<clipPath id="climRed"><rect x="-1000" y="540" width="410" height="283"/></clipPath>
-<marker id="monsoon" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5L1 2.5Z" fill="#006880"/></marker>
-<marker id="winter" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5L1 2.5Z" fill="#964328"/></marker>
+<g id="terrain" transform="translate(750 0) scale(.5)"></g>
+<mask id="shore" maskUnits="userSpaceOnUse" x="0" y="0" width="1100" height="480" style="mask-type:alpha"><use href="#terrain"/></mask>
+<filter id="soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="5"/></filter>
+<g id="heads"></g>
 </defs>
-<rect x="-1520" y="952" width="2200" height="167" fill="#dbad54" opacity=".29"/>
-<use href="#climLand" clip-path="url(#climRest)"/>
-<g id="climMove"><g id="tradeWind"><path d="M-460 802Q-534 777 -632 707" class="winds" stroke="#006880" marker-end="url(#monsoon)"/><text x="-510" y="730">东南信风</text></g><use href="#climLand" clip-path="url(#climRed)"/><text x="-802" y="681">赤陆州</text></g>
-<g class="lat"></g><g id="climNames"></g>
-<g class="winds" stroke="#006880" marker-end="url(#monsoon)" id="climWet">
-<path d="M-440 760 Q-342 650 -227 621"/><path d="M80 720 Q112 565 -58 490"/><path d="M575 640 Q455 600 401 483"/>
-</g>
-<g class="winds" stroke="#964328" marker-end="url(#winter)" id="climDry">
-<path d="M-45 497 Q-200 516 -380 693"/><path d="M126 504 Q90 636 -46 710"/><path d="M483 290 Q503 384 432 530"/>
-</g>
-<circle cx="-183" cy="596" r="8" fill="#a62f19" stroke="#fff4d6" stroke-width="3"/>
-<text x="-334" y="573" style="fill:#932d17">焚盐谷</text><path d="M-282 568L-191 594" stroke="#932d17" stroke-width="2"/>
-<text x="-1175" y="1040">南纬二十至三十五度</text><text x="-1175" y="1074">副热带易旱带</text>
-<text id="climWindName" x="-345" y="804"></text>
+<use href="#terrain"/>
+<g mask="url(#shore)" opacity=".65" id="belts"><g filter="url(#soft)">
+<rect width="1100" height="430" fill="#77ac78"/>
+<path fill="#92b9ce" d="M0 0H1100V80Q980 65 865 104L680 90 512 74 320 120 142 102 0 120Z"/>
+<path fill="#e1b157" d="M410 170L501 104 740 81 839 46 866 138 797 173 612 193 462 186Z"/>
+<path fill="#43a99c" d="M836 171L915 192 1000 169 1100 173V430H540V235L685 213 786 222Z"/>
+<path fill="#168265" d="M590 219L621 234 691 340 840 256 1100 267V430H206V269H590Z"/>
+<path fill="#c4bc5e" d="M612 246Q687 224 772 264L704 316 683 345Z M264 320Q333 287 394 314L394 355 280 367Z M232 227L269 192 287 222 271 253Z"/>
+<path fill="#e1b157" d="M291 329Q340 303 393 325L372 349 303 354Z M647 281L730 284 679 324Z"/>
+<path fill="#897e9d" d="M593 142L766 166 787 136 838 134 888 278 848 289 792 233 746 206 620 202Z M284 145L357 134 383 175 322 183Z M39 115L58 108 90 189 76 203Z M393 366L405 305 422 316 410 376Z"/>
+</g></g>
+<g id="grid"></g><g id="streams"></g><g id="breeze"></g><g id="regions"></g>
 </svg>
-<div class="info"><div id="climVerdict"></div><span id="climSeason"></span>　纬度为试算，取南溟珠群附近为赤道。箭头仅示主要风向。</div>
+<div class="info" aria-live="polite"><div id="notes"></div><small>以南溟珠群附近为赤道，按类地自转与倾角估算。色带示常年气候，箭头示季节主向。缺少实测高程、水深与温盐资料，分界及流路均为推断。可拖动、滚轮缩放。</small></div>
 </dialog>
 <script>
 (()=>{
- const panel=document.querySelector('#weather'),get=id=>panel.querySelector('#'+id);
- let offset=330,wind='wet',area='all',loaded=false;
- const boxes={all:'-1520 -20 2200 1220',west:'-1500 445 1050 750',east:'-480 50 1130 810'};
- function build(){
+ const panel=document.getElementById('weather'),get=id=>panel.querySelector('#'+id),chart=get('chart');
+ const state={layer:'all',season:'summer',zone:'world'};
+ const views={world:[0,-10,1100,490],west:[0,-10,570,300],red:[185,244,355,210],fan:[482,85,415,355],east:[739,-10,361,455]};
+ const palette={'寒带与亚寒带':'#92b9ce','温带林地与草原':'#77ac78','干旱及半干旱':'#e1b157','高山高原':'#897e9d','暖湿季风区':'#43a99c','热带季雨区':'#c4bc5e','赤道及热带湿润区':'#168265'};
+ const inks=['#00564d','#754125','#bb4428','#205ba2','#763d95'];
+ const labels=arr=>arr.map(([x,y,t])=>`<text x="${x}" y="${y}">${t}</text>`).join('');
+ function init(){
   for(const id of ['sandRelief','westRelief','relief']){
    const img=document.getElementById(id).cloneNode(false);
-   img.removeAttribute('id');img.style.display='inline';get('climLand').append(img);
+   img.removeAttribute('id');img.style.display='inline';get('terrain').append(img);
   }
-  panel.querySelector('.lat').innerHTML=[60,45,30,15,0,-15,-25,-30].map(n=>{
-   const y=730-n/.09, name=n?Math.abs(n)+'°'+(n>0?'N':'S'):'0°';
-   return '<g transform="translate(0 '+y+')"><path d="M-1450 0H607" stroke="#254f50" opacity="'+(n ? .32 : .7)+'" stroke-width="2" stroke-dasharray="10 8"/><text x="-1473" y="6">'+name+'</text><text x="635" y="6">'+name+'</text></g>';
+  get('heads').innerHTML=inks.map((c,i)=>`<marker id="tip${i}" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="10" refX="10" refY="5" orient="auto"><path fill="${c}" d="M0 0L11 5 0 10 3 5Z"/></marker>`).join('');
+  get('grid').innerHTML=[60,45,30,15,0,-15].map(n=>{
+   const y=365-n/.18,t=n?Math.abs(n)+'°'+(n>0?'N':'S'):'0°';
+   return `<path d="M32 ${y}H1068" stroke="#234944" opacity="${n ? .27 : .65}" stroke-dasharray="5 4"/>`+labels([[16,y+3,t],[1084,y+3,t]]);
   }).join('');
-  get('climNames').innerHTML=[[-596,153,'冻潮州'],[-1273,167,'白槭州'],[-1295,343,'天垣'],[-1087,259,'雾锚'],[-819,325,'白色高原'],[-946,334,'绣穗'],[-980,445,'炽岬'],[-440,279,'西荒诸邦'],[-103,368,'北麓雪堑'],[-126,487,'迦河平陆'],[-148,638,'炽原'],[-135,725,'南岬'],[111,439,'嶂顶法域'],[119,223,'炽西州'],[308,177,'漠北州'],[490,125,'苍原'],[283,370,'雍天'],[345,434,'蘅泽'],[318,557,'榕雨州'],[261,624,'澜海'],[402,742,'南溟珠群']].map(([x,y,name])=>'<text x="'+x+'" y="'+y+'">'+name+'</text>').join('');
-  loaded=true;
  }
- function draw(){
-  panel.querySelector('svg').setAttribute('viewBox',boxes[area]);
-  get('climMove').setAttribute('transform','translate(0 '+offset+')');
-  get('tradeWind').style.display=offset?'':'none';
-  const wet=wind==='wet';
-  get('climWet').style.display=wet?'':'none';get('climDry').style.display=wet?'none':'';
-  get('climWindName').textContent=wet?'西南季风 · 入陆':'东北季风 · 出海';
-  get('climVerdict').textContent=offset?'赤陆腹地约南纬 25°，副热带下沉气流抑制降雨。东岸山地拦截东南信风，背风侧的内流盆地易积盐。南移会拉长跨海航程。':'赤陆腹地约北纬 4°，靠近赤道多雨带。若保留原位，建议缩小盐荒范围，集中在群山围合的内流盆地。';
-  get('climSeason').textContent=wet?'梵陆西岸迎风多雨，炽原处于山后雨影。焚盐谷的失水异象仅限谷内。':'梵陆东北风自内陆吹来，越海后可为东南岸带来降水。炽西州按夏热冬寒的内陆荒漠推演。';
-  for(const b of panel.querySelectorAll('button[data-pos],button[data-wind],button[data-area]'))b.setAttribute('aria-pressed',String(b.dataset.pos===String(offset)||b.dataset.wind===wind||b.dataset.area===area));
+ function flow(i,paths){
+  return paths.map(d=>`<path d="${d}" fill="none" stroke="#f8f5df" opacity=".8" stroke-width="4.6"/><path d="${d}" fill="none" stroke="${inks[i]}" stroke-width="2.8" stroke-dasharray="${i<2?'7 3':'none'}" marker-end="url(#tip${i})"/>`).join('');
  }
- document.querySelector('#weatherOpen').onclick=()=>{panel.showModal();if(!loaded)build();draw()};
+ const common=[[111,83,'白槭州'],[106,166,'天垣州'],[205,121,'雾锚'],[319,83,'寒矿州'],[340,165,'白色高原'],[480,156,'西荒'],[351,337,'赤陆州'],[697,188,'北麓雪堑'],[688,245,'迦河平陆'],[686,304,'炽原'],[819,109,'炽西州'],[844,220,'嶂顶法域'],[942,126,'雍天'],[925,226,'蘅泽'],[953,373,'南溟珠群']];
+ const summerWind=['M508 405Q458 355 592 258','M590 404Q551 347 650 276','M749 359Q809 306 756 250','M1067 294Q981 275 946 192','M1062 203Q1000 169 953 151','M456 395Q405 371 413 331','M205 390Q171 325 286 303'];
+ const winterWind=['M687 218Q626 231 565 330','M770 245Q725 288 701 337','M918 93Q978 167 1004 261','M879 157Q893 258 947 327','M508 269Q470 310 415 322','M330 250Q283 304 253 363'];
+ function render(){
+  const {layer,season,zone}=state,summer=season==='summer';
+  const air=layer==='air'||layer==='all',sea=layer==='sea'||layer==='all',land=layer==='land'||layer==='all';
+  get('belts').style.display=land?'':'none';
+  get('breeze').innerHTML=air?flow(summer?0:1,summer?summerWind:winterWind)+flow(0,['M1067 451Q1020 422 969 413','M15 103Q53 83 96 104','M208 65Q241 50 303 70','M684 102Q746 82 793 114'])+flow(1,['M535 264Q475 217 408 229','M182 254Q129 229 96 235']):'';
+  get('streams').innerHTML=sea?
+   flow(2,['M1079 340Q1039 325 1049 257T1060 105','M150 237C221 177 140 186 185 106','M568 419Q381 430 190 414','M930 443Q817 421 638 432'])+
+   flow(3,['M22 80Q12 162 54 221','M245 81Q233 96 235 134','M1063 12Q1048 45 1068 91'])+
+   flow(4,summer?['M469 376Q588 348 663 388Q746 413 782 344','M784 322Q818 285 853 310']:['M852 309Q792 283 759 364Q713 407 630 383','M615 377Q542 352 461 381']):'';
+  get('regions').innerHTML=labels(common)+labels(air?[[190,40,'中纬西风'],[466,206,'东北信风'],[571,302,summer?'西南季风':'东北季风'],[1011,316,summer?'东南季风':'冬季风']]:[])+labels(sea?[[703,414,summer?'季风流东行':'季风流西行'],[359,449,'南赤道暖流'],[1034,63,'寒流'],[1022,282,'暖流']]:[]);
+  const key={...land?palette:{},...air?{'虚线 · 偏南风及西风':inks[0],'虚线 · 偏北风':inks[1]}:{},...sea?{'暖流':inks[2],'寒流':inks[3],'季风流':inks[4]}:{}};
+  get('legend').innerHTML=Object.entries(key).map(([t,c])=>`<span><i style="background:${c}"></i>${t}</span>`).join('');
+  const local={world:'北地寒冷，西荒深居内陆。北麓雪堑与嶂顶法域阻挡暖湿气流，山前与山后雨量悬殊。',west:'中纬西风遇天垣西山抬升，西坡多雨，山后较干。雾锚附近若有暖湿空气流经冷水，易生海雾。',red:'赤陆州腹地约北纬 4°，两季水汽来源不同。东山可遮挡东风，若西南方也有山地阻隔，封闭盆地才更易积盐。图中干区范围仍待地形验证。',fan:'梵陆西缘山地截留夏季水汽，炽原背风少雨。焚盐谷的失水异象仅限谷内。',east:'九州东南临海，向西北渐干。嶂顶高寒，炽西州远海且背风，冬夏温差大。'};
+  get('notes').textContent=[land?local[zone]:'',air?(summer?'夏季大陆受热，越赤道气流转为西南风，九州东南风输湿入陆。':'冬季大陆冷高压向海送风，东北风越海增湿，可为梵陆东南岸带来降雨。'):'',sea?(summer?'梵陆南岬外季风流向东，九州外海暖流北上。':'南岬外季风流转向西，低纬信风带海流仍向西。'):''].join(' ');
+  for(const b of panel.querySelectorAll('button[data-layer],button[data-season],button[data-zone]')){
+   const k=Object.keys(b.dataset)[0];b.setAttribute('aria-pressed',state[k]===b.dataset[k]);
+   b.disabled=k==='season'&&layer==='land';
+  }
+ }
+ let box,drag;
+ function view(v){box=v;chart.setAttribute('viewBox',v.join(' '))}
+ document.getElementById('weatherOpen').onclick=()=>{panel.showModal();if(!box){init();view(views.world)}render()};
  panel.onclick=e=>{
-  const b=e.target;
+  const b=e.target.closest('button');if(!b)return;
   if(b===get('weatherClose'))return panel.close();
-  if(b.tagName!=='BUTTON')return;
-  offset=Number(b.dataset.pos??offset);wind=b.dataset.wind??wind;area=b.dataset.area??area;draw();
+  Object.assign(state,b.dataset);if(b.dataset.zone)view(views[state.zone]);render();
  };
+ chart.onwheel=e=>{
+  e.preventDefault();
+  const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(chart.getScreenCTM().inverse());
+  const [x,y,w,h]=box,f=Math.max(140,Math.min(1100,w*Math.exp(e.deltaY*.001)))/w;
+  view(f*w>=1099?views.world:[p.x+(x-p.x)*f,p.y+(y-p.y)*f,w*f,h*f]);
+ };
+ chart.onpointerdown=e=>{chart.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,box]};
+ chart.onpointermove=e=>{
+  if(!drag)return;
+  const [a,b,[x,y,w,h]]=drag,k=chart.getScreenCTM().a;
+  view([x+(a-e.clientX)/k,y+(b-e.clientY)/k,w,h]);
+ };
+ chart.onlostpointercapture=()=>drag=null;
 })();
 </script>
 </html>
-
