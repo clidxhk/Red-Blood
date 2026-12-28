@@ -68,7 +68,7 @@ nav{grid-template-columns:repeat(5,1fr)}
 #views{top:14px;left:50%;transform:translateX(-50%);display:flex;white-space:nowrap}
 #views button{padding:8px 15px}#views button+button{border-left:1px solid #d0b986}
 @media(max-width:760px){#views button{padding:7px 10px}}
-#world.relief #sandPlain,#world:not(.relief) #sandRelief{display:none}</style>
+#world:not(.relief) .northSurface,#world.relief #sandPlain,#world:not(.relief) #sandRelief{display:none}</style>
 <main><div class="box" id="views"><button id="west">赤陆</button><button id="fanLand">梵陆</button><button id="east">九州</button><button id="all">全图</button></div>
 <svg id="map" xmlns="http://www.w3.org/2000/svg" aria-label="天下舆图，赤陆、梵陆与九州交互地图">
 <defs><pattern id="wave" width="54" height="30" patternUnits="userSpaceOnUse"><path d="M1 7q7 -5 14 0t14 0 M26 22q7 -5 14 0t14 0" fill="none" stroke="#fffce3" opacity=".34"/></pattern></defs>
@@ -1699,7 +1699,7 @@ drylands.innerHTML=`<defs>
   <feBlend in2="SourceGraphic" mode="multiply"/>
  </filter>
 </defs>
-<path fill="url(#drylandColor)" stroke="#967d54" stroke-width=".7" filter="url(#gravel)"
+<path fill="url(#drylandColor)" filter="url(#gravel)"
  d="M-484 296L-442 245 -400 232 -380 212 -368 211 -352 195 -333 191 -311 175
  Q-298 165 -285 167L-273 159 -261 158 -255 151 -239 146 -232 137 -218 135
  Q-205 124 -185 127L-173 123 -161 126 -154 124 -146 131 -132 132 -126 139
@@ -1707,6 +1707,55 @@ drylands.innerHTML=`<defs>
  L-9 126 1 137 15 138 30 148 73 159 145 302 119 414 -70 397 -220 360 -337 345 -479 326Z"/>
 `;
 document.getElementById('sandPlain').before(drylands);
+// 北方未勘陆地。只提供底图轮廓和地势，不纳入州域、地名索引或道路网络。
+function northLand(){
+ const land=document.createElementNS(world.namespaceURI,'g');
+ land.id='northLand';land.setAttribute('pointer-events','none');
+ const coast=[[-392,245],[-371,192],[-355,169],[-368,150],[-355,130],[-330,119],[-312,94],[-332,103],[-345,95],[-329,71],[-309,66],[-302,40],[-277,35],[-280,12],[-257,-2],[-261,-18],[-216,-26],[-196,-48],[-165,-41],[-149,-46],[-120,-31],[-106,-46],[-76,-56],[-64,-79],[-33,-88],[-14,-74],[3,-83],[36,-67],[25,-45],[55,-53],[70,-37],[104,-21],[121,-27],[137,-55],[167,-63],[182,-83],[208,-77],[227,-86],[253,-62],[241,-42],[267,-25],[280,-46],[314,-52],[329,-33],[363,-20],[341,-4],[326,0],[300,20],[326,33],[354,24],[382,33],[396,15],[423,12],[431,42],[457,68],[435,145],[310,194],[90,205],[-147,202],[-271,216]];
+ let seed=727;
+ const random=()=>((seed=seed*16807%2147483647)/2147483647);
+ const edge=[];
+ function detail([a,b],[x,y]){
+  const r=Math.hypot(x-a,y-b);
+  if(r<3){edge.push([x,y]);return}
+  const f=(random()-.5)*.39,m=[(a+x)/2+(y-b)*f,(b+y)/2-(x-a)*f];
+  detail([a,b],m);detail(m,[x,y]);
+ }
+ coast.forEach((p,i)=>detail(p,coast[(i+1)%coast.length]));
+ const outline='M'+edge.map(([x,y])=>x.toFixed(1)+','+y.toFixed(1)).join('L')+'Z';
+ // 多尺度高程与西北侧照明。南缘从寒原过渡到干草地。
+ const canvas=document.createElement('canvas'),w=canvas.width=1740,h=canvas.height=720;
+ const ctx=canvas.getContext('2d'),pixels=ctx.createImageData(w,h),z=new Float32Array(w*h);
+ const noise=Float32Array.from({length:65536},random);
+ function n(x,y){
+  const i=Math.floor(x),j=Math.floor(y),k=(i&255)+256*(j&255),r=((i+1)&255)+256*(j&255);
+  let a=x-i,b=y-j;a*=a*(3-2*a);b*=b*(3-2*b);
+  return (1-b)*((1-a)*noise[k]+a*noise[r])+b*((1-a)*noise[(k+256)&65535]+a*noise[(r+256)&65535]);
+ }
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+  const x=i/2-400,y=j/2-100;
+  const t=n(x/69,y/51),u=n(x/18,y/13),v=n(x/5,y/4),fine=n(x/1.7,y/1.3);
+  const spine=(y-28-32*Math.sin(x/91)-15*Math.cos(x/39)+50*(t-.5)+14*(u-.5))/34;
+  const range=Math.exp(-spine*spine)+.66*Math.exp(-(((x+258-y*.35)/44)**2));
+  z[j*w+i]=t*11+u*4+v*1.5+fine*.65+range*(10+18*Math.abs(u-.5)+6*v+2*fine);
+ }
+ const colors=[[219,192,144],[188,185,139],[155,177,144],[183,198,174],[211,222,213],[243,245,237]];
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+  const k=j*w+i,x=i/2-400,y=j/2-100;
+  const a=Math.min(4.99,Math.max(0,2.65-y/50+(z[k]-7)*.138+Math.min(1,Math.max(0,x/200))));
+  const b=Math.floor(a),f=a-b;
+  const shade=Math.max(.62,Math.min(1.21,1+((i?z[k]-z[k-1]:0)+(j?z[k]-z[k-w]:0))*.13));
+  for(let c=0;c<3;c++)pixels.data[4*k+c]=shade*(colors[b][c]*(1-f)+colors[b+1][c]*f);
+  pixels.data[4*k+3]=255;
+ }
+ ctx.putImageData(pixels,0,0);
+ land.innerHTML=`<defs><clipPath id="northClip"><path d="${outline}"/></clipPath></defs>
+ <path d="${outline}" fill="#d7dace" stroke="#647565" stroke-width=".8"/>
+ <image class="northSurface" x="-400" y="-100" width="870" height="360" clip-path="url(#northClip)" href="${canvas.toDataURL('image/webp',.91)}"/>`;
+ return land;
+}
+drylands.before(northLand());
+
 // 西荒与荒漠的低山与湖盆沿旧商道两侧展开。坡线采用固定种子，缩放后不重新抽样。
 const uplands=document.createElementNS(world.namespaceURI,'g');
 uplands.id='uplands';uplands.setAttribute('pointer-events','none');
@@ -1784,7 +1833,7 @@ function render(){
  const x=t.getAttribute('x'),y=t.getAttribute('y');
  t.setAttribute('transform','translate('+x+' '+y+') scale('+scale+') translate('+(-x)+' '+(-y)+')');
  });
- cx=Math.min(630,Math.max(-1480,cx));cy=Math.min(850,Math.max(-40,cy));
+ cx=Math.min(630,Math.max(-1480,cx));cy=Math.min(850,Math.max(-110,cy));
  world.setAttribute('transform','translate('+map.clientWidth/2+' '+map.clientHeight/2+') scale('+k+') translate('+(-cx)+' '+(-cy)+')');
  arrange();$('#views').style.visibility=card.hidden?'visible':'hidden';
  $('#ratio').textContent=Math.round(z*100)+'%';
@@ -1820,7 +1869,8 @@ function choose(n,focus){
  }
 }
 function frame(x,width){
- clearPlace();cx=x;cy=407;z=Math.min((map.clientWidth-30)/width,(map.clientHeight-100)/840)/base();render()
+ clearPlace();cx=x;cy=x===-900?407:360;
+ z=Math.min((map.clientWidth-30)/width,(map.clientHeight-100)/(x===-900?840:934))/base();render()
 }
 function home(){frame(-418,2060)}
 $('#west').onclick=()=>frame(-900,1100);
@@ -1952,10 +2002,10 @@ home();
 <span><button data-zone="world">全域</button><button data-zone="west">西海诸州</button><button class="geoOnly" data-zone="inland">西荒</button><button data-zone="red">赤陆州</button><button data-zone="fan">梵陆</button><button data-zone="east">九州</button></span>
 <button id="weatherClose">返回舆图 ×</button></div>
 <div class="key" id="legend"></div>
-<svg id="chart" viewBox="0 -10 1100 490" aria-label="气候分区与季节环流，可拖动或滚轮缩放">
+<svg id="chart" viewBox="0 -56 1100 536" aria-label="气候分区与季节环流，可拖动或滚轮缩放">
 <defs>
 <g id="terrain" transform="translate(750 0) scale(.5)"></g>
-<mask id="shore" maskUnits="userSpaceOnUse" x="0" y="0" width="1100" height="480" style="mask-type:alpha"><use href="#terrain"/></mask>
+<mask id="shore" maskUnits="userSpaceOnUse" x="0" y="-60" width="1100" height="540" style="mask-type:alpha"><use href="#terrain"/></mask>
 <filter id="soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="5"/></filter>
 <filter id="shelfFilter" x="-10%" y="-20%" width="120%" height="140%"><feMorphology in="SourceAlpha" operator="dilate" radius="9"/><feGaussianBlur stdDeviation="2" result="blur"/><feFlood flood-color="#93d6cb"/><feComposite in2="blur" operator="in"/></filter>
 <g id="heads"></g>
@@ -1964,7 +2014,7 @@ home();
 <use href="#terrain"/>
 <g mask="url(#shore)" opacity=".65" id="belts"><g filter="url(#soft)">
 <rect width="1100" height="430" fill="#77ac78"/>
-<path fill="#92b9ce" d="M0 0H1100V80Q980 65 865 104L680 90 512 74 320 120 142 102 0 120Z"/>
+<path fill="#92b9ce" d="M0 -60H1100V80Q980 65 865 104L680 90 512 74 320 120 142 102 0 120Z"/>
 <path fill="#e1b157" d="M410 170L501 104 740 81 839 46 866 138 797 173 612 193 462 186Z"/>
 <path fill="#43a99c" d="M836 171L915 192 1000 169 1100 173V430H540V235L685 213 786 222Z"/>
 <path fill="#168265" d="M590 219L621 234 691 340 840 256 1100 267V430H206V269H590Z"/>
@@ -1983,20 +2033,21 @@ home();
  const panel=document.getElementById('weather'),get=id=>panel.querySelector('#'+id),chart=get('chart');
  const weatherNote=get('caveat').textContent;
  const state={geo:'overview',age:'early',layer:'all',season:'summer',zone:'world'};
- const views={inland:[380,18,524,243],world:[0,-10,1100,490],west:[0,-10,570,300],red:[185,244,355,210],fan:[482,85,415,355],east:[739,-10,361,455]};
+ const views={inland:[380,-56,592,310],world:[0,-56,1100,536],west:[0,-10,570,300],red:[185,244,355,210],fan:[482,85,415,355],east:[730,-56,370,501]};
  const palette={'寒带与亚寒带':'#92b9ce','温带林地与草原':'#77ac78','海洋性暖温带':'#d6d970','夏干冬雨区':'#dd9945','干旱及半干旱':'#e1b157','高山高原':'#897e9d','暖湿季风区':'#43a99c','热带季雨区':'#c4bc5e','赤道及热带湿润区':'#168265'};
  const inks=['#00564d','#754125','#bb4428','#205ba2','#763d95'];
  const labels=arr=>arr.map(([x,y,t])=>`<text x="${x}" y="${y}">${t}</text>`).join('');
  function init(){
   const floor=document.createElementNS(chart.namespaceURI,'use');
-  floor.setAttribute('href','#drylands');get('terrain').append(floor);
+  const north=floor.cloneNode();north.setAttribute('href','#northLand');
+  floor.setAttribute('href','#drylands');get('terrain').append(north,floor);
   for(const id of ['sandRelief','westRelief','relief']){
    const img=document.getElementById(id).cloneNode(false);
    img.removeAttribute('id');img.style.display='inline';get('terrain').append(img);
   }
   const hills=uplands.cloneNode(true);hills.removeAttribute('id');get('terrain').append(hills);
   get('heads').innerHTML=inks.map((c,i)=>`<marker id="tip${i}" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="10" refX="10" refY="5" orient="auto"><path fill="${c}" d="M0 0L11 5 0 10 3 5Z"/></marker>`).join('');
-  get('grid').innerHTML=[60,45,30,15,0,-15].map(n=>{
+  get('grid').innerHTML=[72,60,45,30,15,0,-15].map(n=>{
    const y=365-n/.18,t=n?Math.abs(n)+'°'+(n>0?'N':'S'):'0°';
    return `<path d="M32 ${y}H1068" stroke="#234944" opacity="${n ? .27 : .65}" stroke-dasharray="5 4"/>`+labels([[16,y+3,t],[1084,y+3,t]]);
   }).join('');
